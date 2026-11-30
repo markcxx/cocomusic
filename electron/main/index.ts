@@ -26,6 +26,10 @@ app.on('before-quit', () => { quitting = true; });
 
 // Name before ready: menus, userData folder and the macOS app menu use it (in dev the binary is Electron).
 app.setName('CoCo Music');
+if (process.platform === 'win32' && app.isPackaged) {
+  // Explorer groups our windows with the NSIS shortcuts by electron-builder.yml's appId.
+  app.setAppUserModelId('com.markcxx.cocomusic');
+}
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
