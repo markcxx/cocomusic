@@ -5,6 +5,24 @@ import type { AudioQuality, CommentPage, CommentSort, CommentTarget, Lyrics, Son
 import { createKugouClient, KugouError, type KugouClient } from './client';
 import { image, num, record, rows, splitSongKey, text, type Raw } from './mappers';
 
+/**
+ * Kugou's `hash_offset` describes the free preview clip, which often just cuts
+ * from 0:00 (e.g. 0–60s) rather than marking the actual chorus. Only treat it
+ * as a chorus highlight when it starts past the intro and doesn't span most of
+ * the song; otherwise leave it undefined so synced-lyric chorus detection runs.
+ */
+function extractKugouChorus(offset: Raw, totalSeconds = 0): SongSource['chorus'] {
+  const startMs = num(offset.start_ms) ?? 0;
+  const endMs = num(offset.end_ms) ?? 0;
+  if (startMs < 5000 || endMs <= startMs) return undefined;
+  const start = Math.round(startMs / 1000);
+  const end = Math.round(endMs / 1000);
+  const span = end - start;
+  if (span < 8) return undefined;
+  if (totalSeconds > 0 && span > totalSeconds * 0.75) return undefined;
+  return { start, end };
+}
+
 /** Report actual upstream format/bitrate, not the quality we asked for. */
 export function mapKugouStream(id: string, json: Raw, url: string): SongSource {
   const bytes = num(json.fileSize ?? json.filesize) ?? 0;
@@ -21,14 +39,14 @@ export function mapKugouStream(id: string, json: Raw, url: string): SongSource {
   const start = num(offset.start_ms) ?? 0;
   const end = num(offset.end_ms) ?? 0;
   const isTrial = Number(offset.file_type) === 0 && end > start;
-  const clip = end > start ? { start: Math.round(start / 1000), end: Math.round(end / 1000) } : undefined;
+  const chorus = !isTrial ? extractKugouChorus(offset, seconds) : undefined;
   return {
     id,
     url,
     level,
     bitrate,
     trial: isTrial ? { start: start / 1000, end: end / 1000 } : undefined,
-    ...(clip && !isTrial ? { chorus: clip } : {}),
+    ...(chorus ? { chorus } : {}),
   };
 }
 
@@ -111,9 +129,8 @@ export function createKugouPlayback(client: KugouClient = createKugouClient()) {
     const resource = SOURCE === 'kugou-lite' && device().token && behavior === 'play'
       ? await conceptResources(hash, albumId, behavior) : undefined;
     const transOffset = record(record(resource?.trans_param).hash_offset);
-    const transStart = num(transOffset.start_ms) ?? 0;
-    const transEnd = num(transOffset.end_ms) ?? 0;
-    const resourceChorus = transEnd > transStart ? { start: Math.round(transStart / 1000), end: Math.round(transEnd / 1000) } : undefined;
+    const resourceDuration = num(record(resource?.info).duration) ?? 0;
+    const resourceChorus = extractKugouChorus(transOffset, resourceDuration > 1000 ? resourceDuration / 1000 : resourceDuration);
     const goods = rows(resource?.relate_goods);
     const resolvedAlbum = text(resource?.album_id) || albumId;
     const resolvedAudio = text(resource?.album_audio_id) || albumAudioId;

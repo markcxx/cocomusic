@@ -65,9 +65,14 @@ async function resolveSource(key: string, quality: AudioQuality): Promise<SongSo
   const durationSec = num(track.interval) ?? 0;
   const tryBegin = num(file.try_begin);
   const tryEnd = num(file.try_end);
-  // QQ marks the official chorus/highlight clip on `file.try_begin`/`try_end` (ms) for full tracks too.
-  const chorus = tryBegin !== undefined && tryEnd && tryEnd > tryBegin
+  const tryClip = tryBegin !== undefined && tryEnd && tryEnd > tryBegin
     ? { start: Math.round(tryBegin / 1000), end: Math.round(tryEnd / 1000) }
+    : undefined;
+  // QQ often marks the chorus clip on `file.try_begin`/`try_end`, but some songs
+  // simply preview from 0:00; only treat mid-song clips as chorus highlights.
+  const chorus = tryClip && tryClip.start >= 5 && tryClip.end - tryClip.start >= 8
+    && (durationSec <= 0 || tryClip.end - tryClip.start <= durationSec * 0.75)
+    ? tryClip
     : undefined;
   const start = Math.max(0, ORDER.indexOf(quality === 'hires' ? 'lossless' : quality));
   const candidates = FILES.filter(item => ORDER.indexOf(item.level) >= start && Number(file[item.size]) > 0);
@@ -94,7 +99,7 @@ async function resolveSource(key: string, quality: AudioQuality): Promise<SongSo
     if (url) {
       return {
         id: key, url, level: 'standard',
-        trial: chorus ?? { start: 0, end: 30 },
+        trial: tryClip ?? { start: 0, end: 30 },
       };
     }
   }

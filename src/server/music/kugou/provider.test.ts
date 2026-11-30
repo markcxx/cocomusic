@@ -201,6 +201,43 @@ test('silent quality fallback and previews returned to a full-stream request are
   assert.deepEqual(source.trial, { start: 12.5, end: 72.5 });
 });
 
+test('intro-anchored hash_offset preview windows are not reported as chorus highlights', async t => {
+  const { mapKugouStream } = require('./playback') as typeof import('./playback');
+  const introClip = mapKugouStream(key, { timeLength: 240, hash_offset: { file_type: 1, start_ms: 0, end_ms: 60000 } }, 'https://media.test/full.ogg');
+  assert.equal(introClip.chorus, undefined);
+  assert.equal(introClip.trial, undefined);
+
+  const midChorus = mapKugouStream(key, { timeLength: 240, hash_offset: { file_type: 1, start_ms: 48000, end_ms: 108000 } }, 'https://media.test/full.ogg');
+  assert.deepEqual(midChorus.chorus, { start: 48, end: 108 });
+
+  const introTrial = mapKugouStream(key, { timeLength: 60, hash_offset: { file_type: 0, start_ms: 0, end_ms: 60000 } }, 'https://media.test/clip.mp3');
+  assert.deepEqual(introTrial.trial, { start: 0, end: 60 });
+  assert.equal(introTrial.chorus, undefined);
+
+  session.set('kugou-lite', { userid: '202', token: 'lite-token' });
+  t.after(() => session.clear('kugou-lite'));
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname === '/v2/get_res_privilege/lite') {
+      return Response.json({
+        status: 1,
+        data: [{
+          album_id: 966846,
+          album_audio_id: 32100650,
+          info: { duration: 240000 },
+          trans_param: { hash_offset: { start_ms: 0, end_ms: 60000 } },
+          relate_goods: [{ quality: 'flac', status: 1, hash }],
+        }],
+      });
+    }
+    if (url.pathname === '/v1/user_verify') return Response.json({ status: 1, data: { auth: 'user-auth' } });
+    if (url.pathname === '/v1/authorization') return Response.json({ status: 1, data: { auth: 'song-auth', open_time: 123 } });
+    return Response.json({ status: 1, url: ['https://media.test/song.flac'], timeLength: 240 });
+  });
+  const resolved = await createKugouPlayback(createKugouClient('kugou-lite')).songSource(key, 'lossless');
+  assert.equal(resolved.chorus, undefined);
+});
+
 test('membership coalesces concurrent claims, sends only today and re-reads platform state', async t => {
   session.set('kugou-lite', { userid: '202', token: 'concept' });
   const seen: URL[] = [];

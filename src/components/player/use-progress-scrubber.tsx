@@ -20,13 +20,20 @@ export function useProgressScrubber() {
   const lines = useMemo(() => lyrics.data?.lines ?? [], [lyrics.data]);
   const synced = Boolean(lyrics.data?.synced);
 
-  // Upstream chorus wins; otherwise infer the repeated chorus hook from synced lyrics.
+  // Prefer a plausible upstream chorus; ignore intro-anchored or near-full-song
+  // preview ranges (e.g. 0–60s) and fall back to synced-lyric chorus detection.
   const activeChorus = useMemo(() => {
     if (trial || duration <= 20) return undefined;
-    const candidate = chorus ?? (synced ? detectLyricChorus(lines, duration) : undefined);
-    if (!candidate) return undefined;
-    const start = Math.max(0, candidate.start);
-    const end = Math.min(duration, candidate.end);
+    if (chorus) {
+      const start = Math.max(0, chorus.start);
+      const end = Math.min(duration, chorus.end);
+      const span = end - start;
+      if (start >= 5 && span >= 8 && span <= duration * 0.75) return { start, end };
+    }
+    const detected = synced ? detectLyricChorus(lines, duration) : undefined;
+    if (!detected) return undefined;
+    const start = Math.max(0, detected.start);
+    const end = Math.min(duration, detected.end);
     return end - start >= 8 && start < duration ? { start, end } : undefined;
   }, [trial, duration, chorus, synced, lines]);
 
