@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AudioQuality, CatalogProvider } from '../music/types.ts';
 import { assertDownloadAccess, inspectDownloadQualities, resolveDownload } from './download-quality.ts';
+import { DownloadUnavailableError } from '../music/errors.ts';
 import { downloadSource } from '../music/netease/playback.ts';
 
 const provider = (source: CatalogProvider['source'], get: CatalogProvider['songSource']) => ({ source, songSource: get }) as CatalogProvider;
@@ -42,5 +43,34 @@ test('dedicated download rights are used instead of falling back to playback rig
   });
   assert.equal((await downloadSource('123', 'lossless')).url, 'https://audio.test/download');
   response = { code: 200, data: { id: 123, code: -110, url: null } };
-  await assert.rejects(downloadSource('123', 'lossless'), /会员或单曲购买权限/);
+  await assert.rejects(downloadSource('123', 'lossless'), error => error instanceof DownloadUnavailableError && /会员或单曲购买权限/.test(error.message));
+});
+
+test('download denial opens only an explicitly allowed same-platform preview', async () => {
+  const clip = { id: '123', url: 'https://audio.test/preview', trial: { start: 37, end: 67 } };
+  const denial = new DownloadUnavailableError('无下载权限', 403);
+  let result: typeof clip | Omit<typeof clip, 'trial'> = clip;
+  let plays = 0;
+  const p = provider('netease', async (_id, quality) => {
+    assert.equal(quality, 'standard');
+    plays++;
+    return result;
+  });
+  p.downloadSource = async () => { throw denial; };
+
+  await assert.rejects(resolveDownload(p, '123', 'lossless'), denial);
+  assert.equal(plays, 0);
+  const { options } = await inspectDownloadQualities(p, '123', true);
+  assert.equal(plays, 1);
+  assert.deepEqual(options.filter(item => item.available).map(item => [item.quality, item.trial]), [['standard', true]]);
+  assert.equal((await resolveDownload(p, '123', 'lossless', true)).url, clip.url);
+  assert.doesNotThrow(() => assertDownloadAccess(clip, { quality: 'lossless', allowTrial: true, allowFallback: false }));
+
+  result = { id: '123', url: 'https://audio.test/full' };
+  await assert.rejects(resolveDownload(p, '123', 'standard', true), denial);
+  result = { ...clip, trial: { start: 37, end: 37 } };
+  await assert.rejects(resolveDownload(p, '123', 'standard', true), denial);
+  p.downloadSource = async () => { throw new Error('连接超时'); };
+  await assert.rejects(resolveDownload(p, '123', 'standard', true), /连接超时/);
+  assert.equal(plays, 4);
 });

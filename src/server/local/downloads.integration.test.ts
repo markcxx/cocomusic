@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parseFile } from 'music-metadata';
+import { DownloadUnavailableError } from '../music/errors.ts';
 import { neteaseProvider } from '../music/netease/provider.ts';
 import { qqProvider } from '../music/qq/provider.ts';
 import type { DownloadJob } from './downloads.ts';
@@ -19,6 +20,19 @@ test('song downloads default to audio only, embed artwork, preserve platforms, a
   let lyricsCalls = 0;
   let audioCalls = 0;
   const audio = await readFile(new URL('./fixtures/silence.mp3', import.meta.url));
+  const wholeSong = Buffer.alloc(44 + 32000, 128);
+  wholeSong.write('RIFF', 0);
+  wholeSong.writeUInt32LE(wholeSong.length - 8, 4);
+  wholeSong.write('WAVEfmt ', 8);
+  wholeSong.writeUInt32LE(16, 16);
+  wholeSong.writeUInt16LE(1, 20);
+  wholeSong.writeUInt16LE(1, 22);
+  wholeSong.writeUInt32LE(8000, 24);
+  wholeSong.writeUInt32LE(8000, 28);
+  wholeSong.writeUInt16LE(1, 32);
+  wholeSong.writeUInt16LE(8, 34);
+  wholeSong.write('data', 36);
+  wholeSong.writeUInt32LE(wholeSong.length - 44, 40);
   let release!: () => void;
   const delayed = new Promise<void>(resolve => { release = resolve; });
   for (const provider of [neteaseProvider, qqProvider]) {
@@ -33,6 +47,7 @@ test('song downloads default to audio only, embed artwork, preserve platforms, a
   t.mock.method(globalThis, 'fetch', async (url: string | URL | Request) => {
     if (String(url).includes('cover')) return new Response(png);
     audioCalls++;
+    if (String(url).endsWith('/whole-song.wav')) return new Response(wholeSong, { headers: { 'content-type': 'audio/wav' } });
     return new Response(audio, { headers: { 'content-type': 'audio/mpeg', 'content-length': String(audio.length) } });
   });
   try {
@@ -113,6 +128,29 @@ test('song downloads default to audio only, embed artwork, preserve platforms, a
     });
     await downloads.removeJob(qqJob.id, true);
     assert.equal(library.getTrack(qqJob.localId!), undefined);
+
+    await t.test('keeps a permitted preview under its trial filename and rejects a mismarked full file', async () => {
+      const resolve = async (id: string) => ({
+        id, url: id === 'wrong-length' ? 'https://example.test/whole-song.wav' : 'https://example.test/song.mp3',
+        trial: { start: 10, end: id === 'wrong-length' ? 11 : 40 },
+      });
+      const provider = neteaseProvider as { downloadSource: NonNullable<typeof neteaseProvider.downloadSource> };
+      t.mock.method(provider, 'downloadSource', async () => { throw new DownloadUnavailableError('无下载权限', 403); });
+      t.mock.method(neteaseProvider, 'songSource', resolve);
+      const makeTrack = (id: string) => ({ id, source: 'netease' as const, title: id, artist: 'Artist' });
+      downloads.enqueue([makeTrack('unchecked-preview')], options);
+      downloads.enqueue([makeTrack('preview'), makeTrack('wrong-length')], { ...options, allowTrial: true });
+      await wait(jobs => jobs.filter(job => ['unchecked-preview', 'preview', 'wrong-length'].includes(job.songId))
+        .every(job => job.status === 'done' || job.status === 'failed'));
+      const jobs = (await downloads.listDownloads()).jobs;
+      const preview = jobs.find(job => job.songId === 'preview')!;
+      assert.equal(preview.status, 'done');
+      assert.match(preview.path!, /（试听）\.mp3$/);
+      assert.equal(localToTrack(library.getTrack(preview.localId!)!).trialClip, true);
+      assert.match(jobs.find(job => job.songId === 'unchecked-preview')!.error!, /无下载权限/);
+      assert.match(jobs.find(job => job.songId === 'wrong-length')!.error!, /无法确认音频/);
+      assert.ok((await readdir(path.join(dir, 'saved'))).every(name => !name.includes('wrong-length')));
+    });
   } finally {
     release();
     closeDatabase();

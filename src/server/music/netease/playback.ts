@@ -1,4 +1,4 @@
-import { PlaybackUnavailableError } from '../errors';
+import { DownloadUnavailableError, PlaybackUnavailableError } from '../errors';
 import { attachWords, buildLyrics, parseWordLyrics } from '../lrc';
 import type { AudioQuality, Lyrics, SongSource, SongStats } from '../types';
 import { NeteaseError, neteaseEapi } from './client';
@@ -41,12 +41,16 @@ export async function songSource(id: string, quality: AudioQuality = 'exhigh'): 
   };
 }
 
-/** Download rights can differ from playback rights; never substitute the player URL. */
+/** Full-file downloads use the dedicated download entitlement. */
 export async function downloadSource(id: string, quality: AudioQuality = 'exhigh'): Promise<SongSource> {
   const data = await neteaseEapi<Raw>('/api/song/enhance/download/url/v1', { id, level: quality, immerseType: 'c51' });
   const item = record(data.data);
   const url = text(item.url).replace(/^http:/, 'https:');
-  if (!url) throw new NeteaseError('当前账号无法下载该歌曲，请确认登录状态、会员或单曲购买权限', 403);
+  if (!url) {
+    const message = '当前账号无法下载该歌曲，请确认登录状态、会员或单曲购买权限';
+    if (item.url === null || item.url === '' || [403, -110].includes(Number(item.code))) throw new DownloadUnavailableError(message, 403);
+    throw new NeteaseError(message, 403);
+  }
   const trial = record(item.freeTrialInfo);
   const start = num(trial.start);
   const end = num(trial.end);

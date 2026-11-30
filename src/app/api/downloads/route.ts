@@ -53,7 +53,7 @@ export function POST(request: NextRequest) {
     switch (body.action) {
       case 'qualities': {
         const track = toTracks([body.track])[0];
-        return inspectDownloadQualities(catalog(track.source), track.id);
+        return inspectDownloadQualities(catalog(track.source), track.id, body.allowTrial === true);
       }
       case 'add': {
         const raw = body.options as Record<string, unknown> | undefined;

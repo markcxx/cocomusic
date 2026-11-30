@@ -26,17 +26,25 @@ function Choices({ tracks }: { tracks: CatalogTrack[] }) {
   useEffect(() => {
     if (!single) return;
     let alive = true;
-    void downloadsApi.qualities(tracks[0]).then(({ options }) => {
+    void downloadsApi.qualities(tracks[0], allowTrial).then(({ options }) => {
       if (!alive) return;
       setResult(options);
-      setQuality(previous => options.find(item => item.quality === previous && item.available)?.quality ?? options.findLast(item => item.available && !item.trial)?.quality ?? options.find(item => item.available)?.quality ?? previous);
+      setQuality(previous => {
+        const preserved = options.find(item => item.quality === previous && item.available && (!item.trial || allowTrial));
+        const full = options.findLast(item => item.available && !item.trial);
+        const preview = options.find(item => item.available && item.trial);
+        return (preserved ?? full ?? preview)?.quality ?? previous;
+      });
     }).catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : '权限查询失败'); });
     return () => { alive = false; };
-  }, [tracks, single, attempt]);
+  }, [tracks, single, attempt, allowTrial]);
   const unavailable = single && result !== null && !result.some(item => item.available);
-  const retry = () => {
+  const clearCheck = () => {
     setResult(null);
     setError('');
+  };
+  const retry = () => {
+    clearCheck();
     setAttempt(value => value + 1);
   };
   const selected = result?.find(item => item.quality === quality);
@@ -50,20 +58,20 @@ function Choices({ tracks }: { tracks: CatalogTrack[] }) {
           const option = result?.find(item => item.quality === level);
           const disabled = busy || (single && !option?.available);
           return <button key={level} type="button" role="radio" aria-checked={quality === level} disabled={disabled} className={`${styles.quality} ${quality === level ? styles.selected : ''}`} onClick={() => setQuality(level)}>
-            <strong>{QUALITY_LABELS[level]}{option?.trial ? ' · 试听' : ''}</strong>
-            <span>{option && !option.available ? option.reason : QUALITY_HINTS[level]}</span>
+            <strong>{option?.available && option.trial ? level === 'standard' ? '试听片段' : `${QUALITY_LABELS[level]} · 试听` : QUALITY_LABELS[level]}</strong>
+            <span>{option?.available && option.trial ? '仅保存平台提供的试听音频' : option && !option.available ? option.reason : QUALITY_HINTS[level]}</span>
           </button>;
         })}
       </div>
       {(error || unavailable) && (
         <div className={styles.retryRow}>
-          <p className={dialog.error} role="alert">{error || '暂时没有可下载的音质。请检查账号权限或稍后重试。'}</p>
+          <p className={dialog.error} role="alert">{error || (allowTrial ? '暂未检测到可保存的完整音频或试听片段。' : '暂无可下载的音质。可开启试听片段后再检测。')}</p>
           <Button variant="ghost" icon={<RotateCw size={14} strokeWidth={1.6} />} onClick={retry}>重新检测</Button>
         </div>
       )}
       <div className={styles.options}>
         <label><Checkbox checked={lyrics} onChange={() => setLyrics(value => !value)} label="同时下载歌词" />同时下载歌词</label>
-        <label><Checkbox checked={allowTrial} onChange={() => setAllowTrial(value => !value)} label="允许保存试听片段" />允许保存试听片段<span>仅有试听权限时，在文件名中标记</span></label>
+        <label><Checkbox checked={allowTrial} onChange={() => { if (single) clearCheck(); setAllowTrial(!allowTrial); }} label="允许保存试听片段" />允许保存试听片段<span>平台提供试听时，可保存片段并在文件名中标记</span></label>
         <label><Checkbox checked={allowFallback} onChange={() => setAllowFallback(value => !value)} label="所选音质不可用时允许降级" />所选音质不可用时允许降级</label>
       </div>
       <p className={styles.hint}>{single ? '可用音质以平台对当前账号和这首歌曲的授权结果为准。登录、会员与单曲购买可能影响下载权限。' : '不同平台或歌曲的可用音质可能不同。未允许降级或试听时，无对应权限的任务会提示失败，不会保存替代音频。'}</p>

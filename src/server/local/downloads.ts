@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+import { parseFile } from 'music-metadata';
 import { catalog } from '../music';
 import { AUDIO_QUALITIES, type AudioQuality, type CatalogTrack } from '../music/types';
 import { AUDIO_TYPES, extensionOf, safeFileName } from './formats';
@@ -126,7 +127,7 @@ async function run(job: DownloadJob) {
     const provider = catalog(job.source);
     const settings = currentSettings();
     const options = job.options ?? { quality: settings.quality, lyrics: settings.lyrics, allowTrial: settings.allowTrial, allowFallback: true };
-    const source = await resolveDownload(provider, job.songId, options.quality);
+    const source = await resolveDownload(provider, job.songId, options.quality, options.allowTrial);
     assertDownloadAccess(source, options);
     controller.signal.throwIfAborted();
     const response = await fetch(source.url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]) });
@@ -144,6 +145,12 @@ async function run(job: DownloadJob) {
     const counter = Readable.fromWeb(response.body as unknown as WebReadableStream);
     counter.on('data', (chunk: Buffer) => { received += chunk.length; progress(job.id, received, total); });
     await pipeline(counter, createWriteStream(partFile, { mode: 0o644 }), { signal: controller.signal });
+    if (source.trial) {
+      const { format } = await parseFile(partFile, { duration: true, skipCovers: true }).catch(() => ({ format: { duration: undefined } }));
+      if (!format.duration || format.duration > source.trial.end - source.trial.start + 1) {
+        throw new Error('无法确认音频与平台标记的试听片段一致');
+      }
+    }
     const metadataWarning = await embedMetadata(partFile, ext, job, controller.signal);
     controller.signal.throwIfAborted();
     await rename(partFile, target);

@@ -7,3 +7,6 @@ export class CatalogError extends Error {
 
 /** The catalog explicitly denied playback or delisted the recording. */
 export class PlaybackUnavailableError extends CatalogError {}
+
+/** The platform confirmed that it has no download URL for the requested recording. */
+export class DownloadUnavailableError extends CatalogError {}
