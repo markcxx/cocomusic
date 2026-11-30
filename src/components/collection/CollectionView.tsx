@@ -85,11 +85,33 @@ export function CollectionView({ kind, id, source, title, revision = 0 }: Collec
   };
 
   const failed = Boolean(list.error && !list.items.length);
+  const albumTracksDuration = useMemo(
+    () => (kind === 'album' ? list.items.reduce((sum, item) => sum + (item.duration ?? 0), 0) : 0),
+    [kind, list.items],
+  );
+  const playingThisAlbum = Boolean(
+    kind === 'album'
+    && player.playing
+    && (list.items.some(item => item.id === player.track.id) || (player.track.albumId && player.track.albumId === id)),
+  );
+  const toggleAlbumPlay = () => {
+    if (playingThisAlbum) player.togglePlay();
+    else playCollection(undefined, 'play');
+  };
 
   const playlistRef = kind === 'playlist' ? { kind: 'platform' as const, id } : undefined;
   return (
     <Page gap="sm">
-      <CollectionHeader info={info} fallbackTitle={title} onPlayAll={() => playCollection(undefined, 'play')} onDownloadAll={() => void downloadAll()} onSaveLocally={saveLocally} />
+      <CollectionHeader
+        info={info}
+        fallbackTitle={title}
+        playingAlbum={playingThisAlbum}
+        totalDuration={albumTracksDuration}
+        onPlayAll={() => playCollection(undefined, 'play')}
+        onToggleAlbumPlay={toggleAlbumPlay}
+        onDownloadAll={() => void downloadAll()}
+        onSaveLocally={saveLocally}
+      />
       <CollectionToolbar
         title={info?.name ?? title}
         total={info?.trackCount}

@@ -42,6 +42,235 @@
   box-shadow: 0 18px 40px rgba(var(--ink-rgb), 0.22);
 }
 
+/* ───────── Album Physical Vinyl Sleeve Hero ───────── */
+
+.albumContent {
+  gap: var(--space-8);
+}
+
+.albumWrap {
+  padding-right: 68px;
+}
+
+.vinylStage {
+  position: relative;
+  display: block;
+  width: 200px;
+  height: 200px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vinylPlatter {
+  position: absolute;
+  top: 50%;
+  left: 74px;
+  z-index: 1;
+  width: 190px;
+  height: 190px;
+  transform: translateY(-50%);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.vinylStage:hover .vinylPlatter,
+.vinylStage:focus-visible .vinylPlatter {
+  transform: translate(16px, -50%);
+}
+
+.vinylStagePlaying .vinylPlatter {
+  transform: translate(12px, -50%);
+}
+
+.vinylStagePlaying:hover .vinylPlatter {
+  transform: translate(20px, -50%);
+}
+
+.vinylDisc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 36%, rgba(255, 255, 255, 0.045) 36.5%, transparent 37.5%),
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3.5px),
+    radial-gradient(circle at 30% 25%, #2e2a3c, #110f18 72%);
+  box-shadow:
+    0 14px 32px rgba(12, 10, 26, 0.34),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.12);
+  animation: albumVinylSpin 11s linear infinite;
+  animation-play-state: paused;
+}
+
+.vinylSpinning {
+  animation-play-state: running;
+}
+
+.vinylSheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 32deg,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.16) 24deg,
+    transparent 52deg,
+    transparent 180deg,
+    rgba(255, 255, 255, 0.14) 204deg,
+    transparent 232deg
+  );
+  pointer-events: none;
+}
+
+.vinylLabelRing {
+  position: relative;
+  z-index: 1;
+  width: 68px;
+  height: 68px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #181522;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+}
+
+.vinylLabelArt {
+  width: 100%;
+  height: 100%;
+}
+
+.vinylSpindle {
+  position: absolute;
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--popover-solid);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.albumSleeve {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  box-shadow:
+    10px 14px 30px rgba(var(--ink-rgb), 0.28),
+    3px 0 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinylStage:hover .albumSleeve,
+.vinylStage:focus-visible .albumSleeve {
+  transform: translateX(-2px);
+}
+
+.albumSleeveCover {
+  width: 100%;
+  height: 100%;
+}
+
+/* Folded cardboard vinyl jacket spine highlight along the left edge. */
+.sleeveSpine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.14) 38%,
+    rgba(0, 0, 0, 0.18) 68%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.sleevePlay {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  color: #1f1b34;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 200ms ease, translate 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms ease;
+}
+
+.vinylStage:hover .sleevePlay,
+.vinylStage:focus-visible .sleevePlay {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.sleevePlay:hover {
+  transform: scale(1.08);
+}
+
+/* Album liner-note eyebrow & record company stamp */
+.albumEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lpStamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-strong-rgb), 0.22);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent-strong);
+}
+
+.yearCode {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.albumArtist {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.recordLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+@keyframes albumVinylSpin {
+  to { transform: rotate(360deg); }
+}
+
 .meta {
   display: flex;
   flex: 1;
@@ -125,6 +354,33 @@
   .cover {
     width: 168px;
     height: 168px;
+  }
+
+  .albumWrap {
+    padding-right: 54px;
+  }
+
+  .vinylStage,
+  .albumSleeve {
+    width: 168px;
+    height: 168px;
+  }
+
+  .vinylPlatter {
+    left: 60px;
+    width: 158px;
+    height: 158px;
+  }
+
+  .vinylLabelRing {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinylDisc {
+    animation: none;
   }
 }
 
