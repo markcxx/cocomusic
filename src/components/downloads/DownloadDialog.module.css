@@ -11,3 +11,5 @@
 .options label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); cursor: pointer; }
 .options label > span { font-size: var(--fs-xs); color: var(--text-secondary); }
 .hint { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.8; }
+.retryRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.retryRow > p { min-width: 0; overflow-wrap: anywhere; }

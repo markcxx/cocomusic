@@ -1,7 +1,8 @@
 'use client';
 
+import { RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Checkbox, Dialog, Spinner } from '@/components/ui';
+import { Button, Checkbox, Dialog, Spinner } from '@/components/ui';
 import { downloadQualities, QUALITY_HINTS, QUALITY_LABELS, type DownloadQualityOption } from '@/lib/download-quality';
 import { downloadsApi } from '@/lib/local-client';
 import type { CatalogTrack } from '@/lib/catalog-client';
@@ -32,13 +33,18 @@ function Choices({ tracks }: { tracks: CatalogTrack[] }) {
     }).catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : '权限查询失败'); });
     return () => { alive = false; };
   }, [tracks, single, attempt]);
+  const unavailable = single && result !== null && !result.some(item => item.available);
+  const retry = () => {
+    setResult(null);
+    setError('');
+    setAttempt(value => value + 1);
+  };
   const selected = result?.find(item => item.quality === quality);
   const ready = !single || Boolean(selected?.available && (!selected.trial || allowTrial));
   return (
     <div className={dialog.body}>
       <p className={styles.summary}>{single ? tracks[0].title : `下载 ${tracks.length} 首歌曲`}<span>{single ? tracks[0].artist : '每首歌曲均会按当前账号权限核验'}</span></p>
       {single && !result && !error && <p className={styles.hint} role="status"><Spinner size={14} />正在查询当前账号可用的音质…</p>}
-      {error && <p className={dialog.error} role="alert">{error} <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>重试</button></p>}
       <div className={styles.qualities} role="radiogroup" aria-label="下载音质">
         {levels.map(level => {
           const option = result?.find(item => item.quality === level);
@@ -49,7 +55,12 @@ function Choices({ tracks }: { tracks: CatalogTrack[] }) {
           </button>;
         })}
       </div>
-      {single && result && !result.some(item => item.available) && <p className={dialog.error} role="alert">暂时没有可下载的音质。请检查账号权限或稍后重试。<button type="button" onClick={() => { setResult(null); setError(''); setAttempt(value => value + 1); }}>重新检测</button></p>}
+      {(error || unavailable) && (
+        <div className={styles.retryRow}>
+          <p className={dialog.error} role="alert">{error || '暂时没有可下载的音质。请检查账号权限或稍后重试。'}</p>
+          <Button variant="ghost" icon={<RotateCw size={14} strokeWidth={1.6} />} onClick={retry}>重新检测</Button>
+        </div>
+      )}
       <div className={styles.options}>
         <label><Checkbox checked={lyrics} onChange={() => setLyrics(value => !value)} label="同时下载歌词" />同时下载歌词</label>
         <label><Checkbox checked={allowTrial} onChange={() => setAllowTrial(value => !value)} label="允许保存试听片段" />允许保存试听片段<span>仅有试听权限时，在文件名中标记</span></label>

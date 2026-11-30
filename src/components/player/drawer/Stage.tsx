@@ -66,6 +66,7 @@ export function Stage({ progress, flowActive = false, hideArt = false, onOpenFlo
         {/* 封面流 grows out of (and returns into) this artwork; click it to open. */}
         <div
           className={cn(styles.flowOrigin, (flowActive || hideArt) && styles.flowOriginHidden)}
+          data-flow-active={flowActive || undefined}
           data-flow-origin
           data-flow-radius={template === 'vinyl' || ringTemplate || prefs.lyricsSpinCover ? 999 : 18}
           onClick={onOpenFlow}

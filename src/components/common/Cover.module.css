@@ -48,7 +48,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 420ms ease;
+  transition: opacity var(--cover-image-fade, 420ms) ease;
 }
 
 .loaded {

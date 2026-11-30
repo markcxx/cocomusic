@@ -45,6 +45,7 @@
   left: calc(50% - var(--w) / 2);
   width: var(--w);
   height: var(--w);
+  visibility: hidden;
   transform-style: preserve-3d;
   /* Never put opacity in will-change here: Chromium flattens preserve-3d to 2D. */
   will-change: transform;
@@ -76,6 +77,10 @@
   opacity: var(--spine, 0);
   transform: rotateY(180deg) translateZ(calc(var(--d) / 2 * var(--spine, 1)));
   backface-visibility: hidden;
+}
+
+.card[aria-selected='true'] .face {
+  --cover-image-fade: 0ms;
 }
 
 /* Faint print sheen and a hairline edge, like a sleeve catching the light. */

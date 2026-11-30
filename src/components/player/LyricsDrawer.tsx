@@ -48,6 +48,10 @@ export function LyricsDrawer() {
   }, [lyricsOpen, playing, lyricsKeepAwake]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
+  const bindViewport = useCallback((element: HTMLDivElement | null) => {
+    viewportRef.current = element;
+    setViewportElement(element);
+  }, []);
   const viewport = useCallback(() => viewportRef.current, []);
   const snap = usePageSnap(viewport, lyricsOpen && Boolean(track.songId));
   const { goTo, onWheel } = snap;
@@ -73,6 +77,7 @@ export function LyricsDrawer() {
   }
   const openFlow = useCallback(() => setFlow(current => (current === 'closed' ? 'open' : current)), []);
   const closeFlow = useCallback(() => setFlow(current => (current === 'open' ? 'closing' : current)), []);
+  const finishFlow = useCallback(() => setFlow('closed'), []);
   const flowUp = flow !== 'closed';
   const showPageSwitch = Boolean(track.songId) && !flowUp;
   const switchLabel = onComments ? '回到歌词' : '查看评论';
@@ -257,7 +262,7 @@ export function LyricsDrawer() {
             </div>
           </div>
 
-          <div ref={element => { viewportRef.current = element; setViewportElement(element); }} className={styles.viewport}>
+          <div ref={bindViewport} className={styles.viewport}>
             <motion.div className={styles.track} style={{ y: snap.y }} data-page-switch={showPageSwitch || undefined}>
               <div className={styles.page} inert={onComments}>
                 <Stage progress={progress} flowActive={flowUp} hideArt={flightHiding || flight?.direction === 'out'} onOpenFlow={onComments ? undefined : openFlow} />
@@ -287,7 +292,7 @@ export function LyricsDrawer() {
               viewport={viewportElement}
               closing={flow === 'closing'}
               onRequestClose={closeFlow}
-              onClosed={() => setFlow('closed')}
+              onClosed={finishFlow}
             />
           )}
 

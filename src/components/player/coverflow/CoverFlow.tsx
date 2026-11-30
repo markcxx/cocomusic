@@ -14,10 +14,8 @@ import styles from './CoverFlow.module.css';
 
 /** Cards mounted on each side of the centre; the rest are off screen. */
 const WINDOW = 9;
-const OPEN_SECONDS = 1.15;
-const CLOSE_SECONDS = 0.95;
-/** Stage artwork spins once per 24 s (Stage.module.css › artSpin). */
-const SPIN_SECONDS = 24;
+const OPEN_SECONDS = 0.72;
+const CLOSE_SECONDS = 0.55;
 const GLIDE = { type: 'spring', stiffness: 230, damping: 30, mass: 0.9 } as const;
 
 /** Where the stage artwork sits, relative to the flow's centre card. */
@@ -26,15 +24,16 @@ type Origin = { dx: number; dy: number; scale: number; rotate: number; radius: n
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** One record: the front face plus both spines (only the one facing the viewer shows). */
-const Card = memo(function Card({ item, index, centred, settled, playingHere, register }: {
+const Card = memo(function Card({ item, index, centred, opened, settled, playingHere, register }: {
   item: Track;
   index: number;
   centred: boolean;
+  opened: boolean;
   settled: boolean;
   playingHere: boolean;
   register: (index: number, element: HTMLDivElement | null) => void;
 }) {
-  const tint = useCoverTint(item.cover, item.coverSeed);
+  const tint = useCoverTint(opened ? item.cover : undefined, item.coverSeed);
   const ref = useCallback((element: HTMLDivElement | null) => register(index, element), [index, register]);
   const spine = (
     <>
@@ -46,7 +45,7 @@ const Card = memo(function Card({ item, index, centred, settled, playingHere, re
     </>
   );
   return (
-    <div ref={ref} className={styles.card} data-index={index} style={{ opacity: 0, '--tint': tint } as CSSProperties} aria-label={`${item.title} - ${item.artist}`} role="option" aria-selected={centred}>
+    <div ref={ref} className={styles.card} data-index={index} style={{ '--tint': tint } as CSSProperties} aria-label={`${item.title} - ${item.artist}`} role="option" aria-selected={centred}>
       <div className={styles.face}>
         <Cover seed={item.coverSeed} src={item.cover} radius={0} className={styles.cover} />
         {centred && settled && (
@@ -93,7 +92,10 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   const [frame, setFrame] = useState<{ top: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {
     if (!viewport) return;
-    const place = () => setFrame({ top: viewport.offsetTop, width: viewport.clientWidth, height: viewport.clientHeight });
+    const place = () => {
+      const next = { top: viewport.offsetTop, width: viewport.clientWidth, height: viewport.clientHeight };
+      setFrame(previous => previous?.top === next.top && previous.width === next.width && previous.height === next.height ? previous : next);
+    };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(viewport);
@@ -113,14 +115,13 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   const spreadAnimation = useRef<AnimationPlaybackControls | null>(null);
   const origin = useRef<Origin | null>(null);
   const cards = useRef(new Map<number, HTMLDivElement>());
-  const sceneRef = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
   const geometryRef = useLatest({ size, centreY });
 
   /** Measure the stage artwork (hidden while the flow is up, but still laid out). */
-  const measureOrigin = useCallback((extraTurn = 0): Origin | null => {
-    const scene = sceneRef.current;
+  const measureOrigin = useCallback((): Origin | null => {
     const holder = drawer?.querySelector<HTMLElement>('[data-flow-origin]');
     const shape = holder?.querySelector<HTMLElement>('[data-flow-shape]') ?? holder;
     const { size: width, centreY: y } = geometryRef.current;
@@ -128,17 +129,18 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
     const box = shape.getBoundingClientRect();
     if (!box.width) return null;
     const sceneBox = scene.getBoundingClientRect();
-    const style = getComputedStyle(shape);
-    const spinning = style.animationName !== 'none' && style.animationPlayState === 'running';
-    const rotate = (Number.parseFloat(style.rotate) || 0) + (spinning ? extraTurn : 0);
+    const rotate = shortAngle(Number.parseFloat(getComputedStyle(shape).rotate) || 0);
+    const radians = rotate * Math.PI / 180;
+    // A rotated square's screen bounds include its corners. Recover its edge length.
+    const boundsScale = Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians));
     return {
       dx: box.left + box.width / 2 - (sceneBox.left + sceneBox.width / 2),
       dy: box.top + box.height / 2 - (sceneBox.top + y),
-      scale: box.width / width,
-      rotate: shortAngle(rotate),
+      scale: box.width / (boundsScale * width),
+      rotate,
       radius: Number(holder.dataset.flowRadius ?? 0),
     };
-  }, [drawer, geometryRef]);
+  }, [drawer, scene, geometryRef]);
 
   /** Place one card for the current offset and spread. */
   const placeCard = useCallback((index: number, element: HTMLDivElement) => {
@@ -148,6 +150,9 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
     const a = Math.abs(d);
     const pose = flowPose(d);
     const p = cardProgress(spread.get(), d);
+    const visibility = p > 0 || a < 1 ? 'visible' : 'hidden';
+    if (element.style.visibility !== visibility) element.style.visibility = visibility;
+    if (visibility === 'hidden') return;
     const from = origin.current;
     const centreWeight = Math.max(0, 1 - a);
     const x = lerp(from ? from.dx : 0, pose.x * width, p);
@@ -157,11 +162,6 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
     const rotateZ = from ? from.rotate * centreWeight * (1 - p) : 0;
     element.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateY(${pose.rotateY * p}deg) rotateZ(${rotateZ}deg) scale(${scale})`;
     element.style.zIndex = String(pose.zIndex);
-    const fade = Math.min(1, p * 2.5);
-    // Keep card opacity at 1 once visible so preserve-3d never flattens; visibility hides collapsed cards.
-    const cardOpacity = from ? lerp(1, fade, Math.min(1, a)) : fade;
-    element.style.opacity = cardOpacity > 0.02 ? '1' : '0';
-    element.style.visibility = cardOpacity > 0.02 ? 'visible' : 'hidden';
     const radius = from ? Math.min(from.radius / from.scale, width / 2) : 3;
     element.style.setProperty('--radius', `${lerp(radius, 3, p)}px`);
     element.style.setProperty('--spine', String(Math.min(1, p * 1.6)));
@@ -178,7 +178,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
     if (element) { cards.current.set(index, element); placeCard(index, element); } else cards.current.delete(index);
   }, [placeCard]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stopOffset = offset.on('change', value => {
       setCentre(clamp(Math.round(value), 0, Math.max(0, count - 1)));
       render();
@@ -199,29 +199,50 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   // Open once the flow has a size: grow out of the artwork.
   const started = useRef(false);
   useLayoutEffect(() => {
-    if (!size || started.current) return;
+    if (!size || !scene || closing || started.current) return;
     started.current = true;
     origin.current = measureOrigin();
     render();
     spreadAnimation.current = animate(spread, 1, { duration: reduceMotion ? 0 : OPEN_SECONDS, ease: 'linear', onComplete: () => setOpened(true) });
-  }, [size, measureOrigin, render, reduceMotion, spread]);
+  }, [size, scene, closing, measureOrigin, render, reduceMotion, spread]);
 
-  // Close: back to the playing song, then everything returns into the artwork.
-  const latestRef = useLatest({ onClosed, currentIndex });
-  useEffect(() => {
+  // Centre the playing record before folding. Changing both values at once changes
+  // card order and stagger timing while the cards are already overlapping.
+  const latestRef = useLatest({ onClosed, currentIndex, measureOrigin, reduceMotion });
+  useLayoutEffect(() => {
     if (!closing) return;
+    const { currentIndex: playingIndex, reduceMotion: instant } = latestRef.current;
     spreadAnimation.current?.stop();
-    const remaining = spread.get() * CLOSE_SECONDS;
-    origin.current = measureOrigin((remaining / SPIN_SECONDS) * 360);
-    glide(latestRef.current.currentIndex);
-    if (reduceMotion || !remaining) { spread.set(0); latestRef.current.onClosed(); return; }
-    spreadAnimation.current = animate(spread, 0, { duration: remaining, ease: 'linear', onComplete: () => latestRef.current.onClosed() });
-  }, [closing, glide, latestRef, measureOrigin, reduceMotion, spread]);
+    glideAnimation.current?.stop();
+    const fold = () => {
+      const remaining = spread.get();
+      if (remaining >= 1) origin.current = latestRef.current.measureOrigin();
+      if (instant || remaining === 0) {
+        latestRef.current.onClosed();
+        return;
+      }
+      spreadAnimation.current = animate(spread, 0, {
+        duration: Math.max(0.14, remaining * CLOSE_SECONDS),
+        ease: 'linear',
+        onComplete: () => latestRef.current.onClosed(),
+      });
+    };
+    if (instant || Math.abs(offset.get() - playingIndex) < 0.001) {
+      fold();
+    } else {
+      glideAnimation.current = animate(offset, playingIndex, { duration: 0.27, ease: [0.22, 1, 0.36, 1], onComplete: fold });
+    }
+  }, [closing, latestRef, offset, spread]);
+
+  useLayoutEffect(() => () => {
+    spreadAnimation.current?.stop();
+    glideAnimation.current?.stop();
+  }, []);
 
   // The playing song changed by itself (song ended): follow it if the user was on it.
   const followed = useRef(currentIndex);
   useEffect(() => {
-    if (Math.round(target.current) === followed.current && !closing) go(currentIndex);
+    if (currentIndex !== followed.current && !closing && Math.round(target.current) === followed.current) go(currentIndex);
     followed.current = currentIndex;
   }, [currentIndex, closing, go]);
 
@@ -242,7 +263,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   // Keyboard, ahead of the app's ← → seek and the lyrics page's Esc.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (liveRef.current.closing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const actions: Record<string, () => void> = {
         ArrowLeft: () => go(Math.round(target.current) - 1),
         ArrowRight: () => go(Math.round(target.current) + 1),
@@ -255,6 +276,8 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
       if (!action) return;
       event.preventDefault();
       event.stopPropagation();
+      const { settled, closing } = liveRef.current;
+      if (closing || (!settled && event.key !== 'Escape')) return;
       if (!event.repeat || event.key.startsWith('Arrow')) action();
     };
     window.addEventListener('keydown', onKey, true);
@@ -262,7 +285,6 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   }, [go, choose, count, onRequestClose, liveRef]);
 
   // Wheel / trackpad. Native listener: it must preventDefault and keep the page snap out.
-  const [scene, setScene] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!scene) return;
     let snap: ReturnType<typeof setTimeout> | undefined;
@@ -280,7 +302,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
       if (notch) { go(Math.round(target.current) + Math.sign(raw)); return; }
       const width = geometryRef.current.size || 300;
       glide(clamp(target.current + raw / (width * FLOW.spacing * 1.25), -0.45, count - 0.55));
-      snap = setTimeout(() => go(target.current), 140);
+      snap = setTimeout(() => { if (liveRef.current.settled) go(target.current); }, 140);
     };
     scene.addEventListener('wheel', onWheel, { passive: false });
     return () => { clearTimeout(snap); scene.removeEventListener('wheel', onWheel); };
@@ -296,7 +318,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   };
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
-    if (!state || state.id !== event.pointerId) return;
+    if (!liveRef.current.settled || !state || state.id !== event.pointerId) return;
     const dx = event.clientX - state.x;
     if (!state.moved && Math.abs(dx) < 5) return;
     if (!state.moved) { state.moved = true; setDragging(true); event.currentTarget.setPointerCapture(event.pointerId); glideAnimation.current?.stop(); }
@@ -308,7 +330,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     drag.current = null;
-    if (!state || state.id !== event.pointerId) return;
+    if (!liveRef.current.settled || !state || state.id !== event.pointerId) return;
     if (state.moved) {
       setDragging(false);
       const first = state.samples[0];
@@ -339,7 +361,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
     <div className={styles.overlay} style={style} data-closing={closing || undefined}>
       <div ref={backdropRef} className={styles.backdrop} aria-hidden />
       <div
-        ref={element => { sceneRef.current = element; setScene(element); }}
+        ref={setScene}
         className={styles.scene}
         data-dragging={dragging || undefined}
         role="listbox"
@@ -347,7 +369,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => { drag.current = null; setDragging(false); go(offset.get()); }}
+        onPointerCancel={() => { drag.current = null; setDragging(false); if (settled) go(offset.get()); }}
       >
         {size > 0 && items.slice(from, to + 1).map((item, slot) => {
           const index = from + slot;
@@ -357,6 +379,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
               item={item}
               index={index}
               centred={index === centre}
+              opened={opened}
               settled={settled}
               playingHere={item.id === track.id && playing}
               register={register}

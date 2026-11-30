@@ -170,6 +170,11 @@
   cursor: pointer;
 }
 
+/* Hold the artwork at the angle used by the cover-flow handoff. */
+.flowOrigin[data-flow-active] .artSpin {
+  animation-play-state: paused;
+}
+
 .flowOriginHidden {
   visibility: hidden;
 }
