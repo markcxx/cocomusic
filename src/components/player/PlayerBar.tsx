@@ -8,7 +8,7 @@ import { IconButton } from '@/components/ui';
 import { useFluentAccent } from '@/components/settings/ApplyAppearance';
 import { deepenTint, playerAccentRgb } from '@/lib/color';
 import { isEmptyTrack } from '@/lib/mock-data';
-import { CommentButton, Transport, VolumeControl } from './controls';
+import { ChorusModeButton, CommentButton, Transport, VolumeControl } from './controls';
 import { AddToPlaylistButton } from './AddToPlaylistButton';
 import { MvButton } from './mv/MvButton';
 import { usePlayer } from './player-store';
@@ -64,6 +64,7 @@ export function PlayerBar() {
       <div className={styles.tools}>
         <QualityBadge />
         <MvButton />
+        <ChorusModeButton />
         <CommentButton count={stats.commentCount} onClick={openComments} disabled={!track.songId} active={viewingComments} />
         <AddToPlaylistButton />
         <VolumeControl />

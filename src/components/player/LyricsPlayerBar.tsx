@@ -9,7 +9,7 @@ import { useNavigation } from '@/components/layout/navigation';
 import { IconButton, Menu, Slider, toast, type MenuItem } from '@/components/ui';
 import { shareUrl } from '@/lib/share-links';
 import type { CatalogTrack } from '@/server/music/types';
-import { CommentButton, PlayModeButton, PlayPauseButton, SkipButton, VolumeControl } from './controls';
+import { ChorusModeButton, CommentButton, PlayModeButton, PlayPauseButton, SkipButton, VolumeControl } from './controls';
 import { AddToPlaylistButton } from './AddToPlaylistButton';
 import { MvButton } from './mv/MvButton';
 import { formatTime, usePlaybackPosition, usePlayer } from './player-store';
@@ -115,6 +115,7 @@ export function LyricsPlayerBar({ onComments }: { onComments: () => void }) {
         <div className={styles.tools}>
           <QualityBadge />
           <MvButton />
+          <ChorusModeButton />
           <AddToPlaylistButton />
           <IconButton label={desktopLyrics.visible ? '关闭桌面歌词' : '打开桌面歌词'} tone="muted" onClick={desktopLyrics.toggle} disabled={!desktopLyrics.available} active={desktopLyrics.visible} pressed={desktopLyrics.visible}>
             <span className={styles.ci}>词</span>

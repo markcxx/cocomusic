@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRightToLine, Heart, Loader2, MessageCircleMore, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRightToLine, Flame, Heart, Loader2, MessageCircleMore, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LikeButton } from '@/components/account/LikeButton';
 import { BadgedIcon } from '@/components/common/BadgedIcon';
@@ -33,6 +33,23 @@ export function Swap({ id, children }: { id: string; children: ReactNode }) {
 }
 
 const modeIcons: Record<PlayMode, typeof Repeat> = { loop: Repeat, shuffle: Shuffle, one: Repeat1, order: ArrowRightToLine };
+
+/** Toggle 只听高潮 mode: start each song at its climax and advance when it ends. */
+export function ChorusModeButton({ size = 18 }: { size?: number }) {
+  const { chorusOnly, toggleChorusOnly } = usePlayer();
+  return (
+    <IconButton
+      label={chorusOnly ? '关闭只听高潮' : '开启只听高潮'}
+      tooltip={chorusOnly ? '只听高潮已开启 · 点击恢复完整播放' : '只听高潮 · 直接从高潮起播并自动切歌'}
+      onClick={toggleChorusOnly}
+      tone="muted"
+      active={chorusOnly}
+      pressed={chorusOnly}
+    >
+      <Flame size={size} strokeWidth={1.5} fill={chorusOnly ? 'currentColor' : 'none'} />
+    </IconButton>
+  );
+}
 
 /** One button cycling 列表循环 → 随机播放 → 单曲循环 → 顺序播放. The tooltip names the next mode. */
 export function PlayModeButton({ size = 18 }: { size?: number }) {

@@ -36,6 +36,9 @@ export type PlayerState = {
   setMvMedia: (media: HTMLVideoElement | null) => void;
   volume: number;
   mode: PlayMode;
+  /** When enabled, each song auto-jumps to its chorus and advances when the chorus ends. */
+  chorusOnly: boolean;
+  toggleChorusOnly: () => void;
   lyricsOpen: boolean;
   queueOpen: boolean;
   radioSource: CatalogSource | null;

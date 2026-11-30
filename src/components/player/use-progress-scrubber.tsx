@@ -3,11 +3,38 @@
 import { Flame } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import type { SliderHighlight } from '@/components/ui/Slider';
+import type { LyricLine, SongSource } from '@/lib/catalog-client';
 import { useSettings } from '@/lib/settings';
 import { activeLineIndex, detectLyricChorus } from '@/server/music/lrc';
 import { formatTime, usePlayer } from './player-store';
 import { useTrackLyrics } from './use-track-lyrics';
 import styles from './ProgressScrubber.module.css';
+
+/**
+ * Resolves the playable chorus window for the current song.
+ * Prefers a plausible upstream chorus; ignores intro-anchored or near-full-song
+ * preview ranges (e.g. 0–60s) and falls back to synced-lyric chorus detection.
+ */
+export function resolveActiveChorus({ trial, duration, chorus, synced, lines }: {
+  trial?: SongSource['trial'];
+  duration: number;
+  chorus?: SongSource['chorus'];
+  synced: boolean;
+  lines: readonly LyricLine[];
+}): { start: number; end: number } | undefined {
+  if (trial || duration <= 20) return undefined;
+  if (chorus) {
+    const start = Math.max(0, chorus.start);
+    const end = Math.min(duration, chorus.end);
+    const span = end - start;
+    if (start >= 5 && span >= 8 && span <= duration * 0.75) return { start, end };
+  }
+  const detected = synced ? detectLyricChorus(lines, duration) : undefined;
+  if (!detected) return undefined;
+  const start = Math.max(0, detected.start);
+  const end = Math.min(duration, detected.end);
+  return end - start >= 8 && start < duration ? { start, end } : undefined;
+}
 
 /**
  * Computes rail highlights (chorus peak / trial clip) and the rich lyric-scrubbing
@@ -20,22 +47,10 @@ export function useProgressScrubber() {
   const lines = useMemo(() => lyrics.data?.lines ?? [], [lyrics.data]);
   const synced = Boolean(lyrics.data?.synced);
 
-  // Prefer a plausible upstream chorus; ignore intro-anchored or near-full-song
-  // preview ranges (e.g. 0–60s) and fall back to synced-lyric chorus detection.
-  const activeChorus = useMemo(() => {
-    if (trial || duration <= 20) return undefined;
-    if (chorus) {
-      const start = Math.max(0, chorus.start);
-      const end = Math.min(duration, chorus.end);
-      const span = end - start;
-      if (start >= 5 && span >= 8 && span <= duration * 0.75) return { start, end };
-    }
-    const detected = synced ? detectLyricChorus(lines, duration) : undefined;
-    if (!detected) return undefined;
-    const start = Math.max(0, detected.start);
-    const end = Math.min(duration, detected.end);
-    return end - start >= 8 && start < duration ? { start, end } : undefined;
-  }, [trial, duration, chorus, synced, lines]);
+  const activeChorus = useMemo(
+    () => resolveActiveChorus({ trial, duration, chorus, synced, lines }),
+    [trial, duration, chorus, synced, lines],
+  );
 
   const highlights = useMemo<SliderHighlight[]>(() => {
     if (duration <= 0) return [];
@@ -62,7 +77,7 @@ export function useProgressScrubber() {
           {inChorus && (
             <span className={styles.chorusTag}>
               <Flame size={10} fill="currentColor" strokeWidth={0} />
-              <span>副歌高潮</span>
+              <span>高潮</span>
             </span>
           )}
           {trial && (

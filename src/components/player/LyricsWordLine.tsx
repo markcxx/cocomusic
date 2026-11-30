@@ -36,22 +36,20 @@ export function ActiveLyricText({ line, next, offsetSeconds }: {
           if (!word.text.trim()) return <span key={idx}>{word.text}</span>;
           const dur = Math.max(0.04, word.end - word.start);
           const p = time <= word.start ? 0 : time >= word.end ? 1 : (time - word.start) / dur;
-          const singing = p > 0 && p < 1;
-          // Smooth bell curve (0 → 1 → 0) lifts sustained notes and blooms a soft vocal halo.
-          const arc = singing ? Math.sin(p * Math.PI) : 0;
-          const longNote = dur >= 0.45;
-          const lift = singing ? -(longNote ? Math.min(3.4, 1.3 + dur * 1.6) : 1.0) * arc : 0;
-          const scale = singing && longNote ? 1 + Math.min(0.045, dur * 0.022) * arc : 1;
-          const glow = singing ? (longNote ? Math.min(0.95, 0.35 + dur * 0.45) : 0.24) * arc : 0;
+          // Continuous gradient sweep (-12% → 112%) keeps every word in the exact same paint
+          // mode before, during, and after singing — no class flip, no color transition dip,
+          // and no per-syllable drop-shadow strobe.
+          const fillPct = (-12 + p * 124).toFixed(1);
+          const longNote = dur >= 0.7 && p > 0 && p < 1;
+          const lift = longNote ? -Math.min(1.8, 0.7 + dur * 0.6) * Math.sin(p * Math.PI) : 0;
           return (
             <span
               key={idx}
-              className={cn(styles.word, p >= 1 && styles.wordSung, singing && styles.wordSinging)}
-              style={singing ? {
-                '--word-fill': `${(p * 100).toFixed(1)}%`,
-                transform: `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`,
-                filter: glow > 0.06 ? `drop-shadow(0 0 ${(8 + glow * 10).toFixed(1)}px rgba(255, 255, 255, ${(glow * 0.55).toFixed(2)}))` : undefined,
-              } as CSSProperties : undefined}
+              className={styles.word}
+              style={{
+                '--word-fill': `${fillPct}%`,
+                transform: lift !== 0 ? `translate3d(0, ${lift.toFixed(2)}px, 0)` : undefined,
+              } as CSSProperties}
             >
               {word.text}
             </span>
@@ -65,7 +63,7 @@ export function ActiveLyricText({ line, next, offsetSeconds }: {
   return (
     <span
       className={cn(styles.lineText, styles.lineSweep)}
-      style={{ '--line-fill': `${(fill * 100).toFixed(1)}%` } as CSSProperties}
+      style={{ '--line-fill': `${(-12 + fill * 124).toFixed(1)}%` } as CSSProperties}
     >
       {line.text}
     </span>
