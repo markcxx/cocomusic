@@ -36,7 +36,7 @@ async function run() {
 }
 
 async function native() {
-  const { app, BrowserWindow, desktopCapturer, ipcMain, screen, session } = require('electron');
+  const { app, BrowserWindow, desktopCapturer, ipcMain, powerMonitor, screen, session } = require('electron');
   app.setName('CoCo Taskbar Test');
   app.setAppPath(root);
   app.setPath('userData', path.join(root, 'node_modules/.cache/taskbar-lyrics-smoke/electron'));
@@ -79,6 +79,20 @@ async function native() {
     await delay(350);
     const bounds = window.getBounds();
     assert.ok(bounds.width >= 168 && bounds.width <= 340 && bounds.height >= 24 && bounds.height <= 48);
+    // Simulate Windows moving only the overlay on unlock. The next taskbar probe must repair it.
+    const display = screen.getDisplayMatching(bounds);
+    const driftedY = bounds.y + (bounds.y < display.bounds.y + display.bounds.height / 2 ? 64 : -64);
+    window.setBounds({ ...bounds, y: driftedY });
+    assert.ok(Math.abs(window.getBounds().y - driftedY) <= 1);
+    await until(() => Math.abs(window.getBounds().y - bounds.y) <= 1, 'Lyrics stayed above an unchanged taskbar');
+    powerMonitor.emit('lock-screen');
+    bar.update(state);
+    assert.equal(window.isVisible(), false, 'Playback updates must keep lyrics hidden while locked');
+    window.setBounds({ ...bounds, y: driftedY });
+    powerMonitor.emit('unlock-screen');
+    bar.update(state);
+    assert.equal(window.isVisible(), false, 'Unlock must wait for fresh taskbar geometry');
+    await until(() => window.isVisible() && Math.abs(window.getBounds().y - bounds.y) <= 1, 'Unlock did not restore lyrics to the taskbar');
     // Keep the test surface apart from a running user's lyrics. Verify the
     // default placement above, then use the other safe gap for desktop QA.
     state = { ...state, taskbarPosition: 'right' };
@@ -88,7 +102,6 @@ async function native() {
     assert.equal(initial.background, 'rgba(0, 0, 0, 0)', 'Idle lyrics must have no card background');
     assert.equal(initial.radius, '5px'); assert.equal(initial.weight, '400');
     fs.writeFileSync(path.join(output, 'taskbar-lyrics-light.png'), (await window.webContents.capturePage()).toPNG());
-    const display = screen.getDisplayMatching(bounds);
     const captureDesktopRegion = async filename => {
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) } });
       const source = sources.find(value => value.display_id === String(display.id));
@@ -142,8 +155,11 @@ async function native() {
     assert.equal(owner, ffi.decode(window.getNativeWindowHandle(), 'uintptr_t'), 'The lyric must actually remain above Explorer after foreground switching');
     foreground.unmaximize(); foreground.setFullScreen(true);
     await until(() => !window.isVisible(), 'A real fullscreen foreground app must hide lyrics');
+    const hiddenBounds = window.getBounds();
+    window.setBounds({ ...hiddenBounds, y: driftedY });
     foreground.setFullScreen(false);
     await until(() => window.isVisible(), 'Lyrics must return after leaving fullscreen');
+    assert.ok(Math.abs(window.getBounds().y - hiddenBounds.y) <= 1, 'Restored lyrics must return to the taskbar');
     if (getForeground() === ffi.decode(foreground.getNativeWindowHandle(), 'uintptr_t')) setForeground(originalForeground);
     foreground.destroy(); foreground = undefined;
     const isFullScreen = main.isFullScreen;

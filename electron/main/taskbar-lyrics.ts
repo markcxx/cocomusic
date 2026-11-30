@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { app, BrowserWindow, Menu, screen } from 'electron';
+import { app, BrowserWindow, Menu, powerMonitor, screen } from 'electron';
 import { IPC } from '../shared/ipc';
 import type { MenuAction, PlayerState } from './system-menu';
 import { parseTaskbarProbe, retainTaskbarProbe, resolveTaskbarSlot, type TaskbarProbe } from './taskbar-lyrics-layout';
@@ -13,11 +13,11 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
   let probe: TaskbarProbe | null = null;
   let state: PlayerState | undefined;
   let ready = false;
+  let screenLocked = false;
   let quitting = false;
   let retry: NodeJS.Timeout | undefined;
   let watchdog: NodeJS.Timeout | undefined;
   let lastPacket = 0;
-  let lastBounds = '';
   let lastValidAt = 0;
   let lastForeground = '';
   let lastRaisedAt = 0;
@@ -30,8 +30,13 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
       ? resolveTaskbarSlot(probe, state.taskbarWidth, state.taskbarPosition) : null;
     if (!slot || !ready) { if (window!.isVisible()) window!.hide(); return; }
     const bounds = screen.screenToDipRect(null, slot);
-    const key = JSON.stringify(bounds);
-    if (key !== lastBounds) { lastBounds = key; window!.setBounds(bounds, false); }
+    // Windows can move the overlay on unlock or fullscreen exit while the slot stays put.
+    // Allow one DIP of rounding on displays with fractional scale factors.
+    const actual = window!.getBounds();
+    if (Math.abs(actual.x - bounds.x) > 1 || Math.abs(actual.y - bounds.y) > 1 ||
+        Math.abs(actual.width - bounds.width) > 1 || Math.abs(actual.height - bounds.height) > 1) {
+      window!.setBounds(bounds, false);
+    }
     const foreground = probe?.foreground ?? '';
     const needsRaise = !window!.isVisible() || foreground !== lastForeground || Date.now() - lastRaisedAt > 2000;
     if (!window!.isVisible()) window!.showInactive();
@@ -52,7 +57,7 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
     probe = null;
   };
   const startWorker = () => {
-    if (worker || retry || quitting || !state?.taskbarLyrics) return;
+    if (worker || retry || quitting || screenLocked || !state?.taskbarLyrics) return;
     const script = app.isPackaged ? path.join(process.resourcesPath, 'windows', 'taskbar-layout.ps1') : path.join(app.getAppPath(), 'build', 'windows', 'taskbar-layout.ps1');
     const executable = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -91,7 +96,7 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
     }, 1000);
   };
   const destroyWindow = () => {
-    ready = false; lastBounds = '';
+    ready = false;
     const previous = window; window = undefined;
     if (previous && !previous.isDestroyed()) previous.destroy();
   };
@@ -129,11 +134,24 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
     });
   };
   const fullscreenChanged = () => present();
+  const screenDidLock = () => {
+    screenLocked = true;
+    stopWorker();
+    present();
+  };
+  const screenDidUnlock = () => {
+    screenLocked = false;
+    startWorker();
+  };
+  powerMonitor.on('lock-screen', screenDidLock);
+  powerMonitor.on('unlock-screen', screenDidUnlock);
   main.on('enter-full-screen', fullscreenChanged);
   main.on('leave-full-screen', fullscreenChanged);
   const dispose = () => {
     quitting = true;
     stopWorker(); destroyWindow();
+    powerMonitor.off('lock-screen', screenDidLock);
+    powerMonitor.off('unlock-screen', screenDidUnlock);
     main.off('enter-full-screen', fullscreenChanged);
     main.off('leave-full-screen', fullscreenChanged);
     app.off('before-quit', dispose);
