@@ -18,6 +18,9 @@ const OPEN_SECONDS = 0.72;
 const CLOSE_SECONDS = 0.55;
 const GLIDE = { type: 'spring', stiffness: 230, damping: 30, mass: 0.9 } as const;
 
+/** Last written style values per card, avoiding redundant CSS var / zIndex writes. */
+type CardStyleCache = { visibility: string; zIndex: string; radius: string; spine: string };
+
 /** Where the stage artwork sits, relative to the flow's centre card. */
 type Origin = { dx: number; dy: number; scale: number; rotate: number; radius: number };
 
@@ -115,6 +118,7 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   const spreadAnimation = useRef<AnimationPlaybackControls | null>(null);
   const origin = useRef<Origin | null>(null);
   const cards = useRef(new Map<number, HTMLDivElement>());
+  const cardCache = useRef(new WeakMap<HTMLDivElement, CardStyleCache>());
   const [scene, setScene] = useState<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
@@ -146,25 +150,58 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
   const placeCard = useCallback((index: number, element: HTMLDivElement) => {
     const width = geometryRef.current.size;
     if (!width) return;
+    const spreadValue = spread.get();
     const d = index - offset.get();
     const a = Math.abs(d);
+    const near = Math.min(1, a);
     const pose = flowPose(d);
-    const p = cardProgress(spread.get(), d);
+    const p = cardProgress(spreadValue, d);
+    let cache = cardCache.current.get(element);
+    if (!cache) {
+      cache = { visibility: '', zIndex: '', radius: '', spine: '' };
+      cardCache.current.set(element, cache);
+    }
     const visibility = p > 0 || a < 1 ? 'visible' : 'hidden';
-    if (element.style.visibility !== visibility) element.style.visibility = visibility;
+    if (cache.visibility !== visibility) {
+      cache.visibility = visibility;
+      element.style.visibility = visibility;
+    }
     if (visibility === 'hidden') return;
     const from = origin.current;
     const centreWeight = Math.max(0, 1 - a);
-    const x = lerp(from ? from.dx : 0, pose.x * width, p);
-    const y = lerp(from ? from.dy : 0, 0, p);
+    // Anchor side cards behind the centre card's live position so they fan out
+    // from behind it (and fold cleanly back behind it) instead of popping in at
+    // the empty stage origin off to the left.
+    const centreP = a === 0 ? p : cardProgress(spreadValue, 0);
+    const anchorX = from ? lerp(from.dx, 0, centreP) : 0;
+    const anchorY = from ? lerp(from.dy, 0, centreP) : 0;
+    const anchorScale = lerp(from ? from.scale : 0.3, 1, centreP);
+    const x = a === 0 ? anchorX : lerp(anchorX, pose.x * width, p);
+    const y = a === 0 ? anchorY : lerp(anchorY, 0, p);
     const z = lerp(-a * FLOW.stackDepth * width, pose.z * width, p);
-    const scale = lerp(from ? from.scale : 0.3, 1, p);
-    const rotateZ = from ? from.rotate * centreWeight * (1 - p) : 0;
-    element.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateY(${pose.rotateY * p}deg) rotateZ(${rotateZ}deg) scale(${scale})`;
-    element.style.zIndex = String(pose.zIndex);
-    const radius = from ? Math.min(from.radius / from.scale, width / 2) : 3;
-    element.style.setProperty('--radius', `${lerp(radius, 3, p)}px`);
-    element.style.setProperty('--spine', String(Math.min(1, p * 1.6)));
+    const startScale = anchorScale * lerp(1, 0.86, near);
+    const scale = a === 0 ? anchorScale : lerp(startScale, 1, p);
+    const rotateY = lerp(pose.rotateY * 0.55 * near, pose.rotateY, p);
+    const rotateZ = from && centreWeight > 0 ? from.rotate * centreWeight * (1 - p) : 0;
+    element.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+
+    const zIndex = String(pose.zIndex);
+    if (cache.zIndex !== zIndex) {
+      cache.zIndex = zIndex;
+      element.style.zIndex = zIndex;
+    }
+    const radius = from && centreWeight > 0 && p < 0.999
+      ? `${lerp(Math.min(from.radius / from.scale, width / 2), 3, p).toFixed(1)}px`
+      : '3px';
+    if (cache.radius !== radius) {
+      cache.radius = radius;
+      element.style.setProperty('--radius', radius);
+    }
+    const spine = p >= 0.625 ? '1' : (p * 1.6).toFixed(2);
+    if (cache.spine !== spine) {
+      cache.spine = spine;
+      element.style.setProperty('--spine', spine);
+    }
   }, [geometryRef, offset, spread]);
 
   const render = useCallback(() => {
