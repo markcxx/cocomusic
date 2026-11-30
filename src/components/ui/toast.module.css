@@ -1,37 +1,18 @@
-.stack {
-  position: fixed;
-  top: 18px;
-  left: 50%;
-  z-index: 200;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  translate: -50% 0;
-  pointer-events: none;
-}
-
+/* Theme styling for react-hot-toast pills across light and dark surfaces. */
 .toast {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 9px var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--popover);
-  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 12px 32px rgba(var(--ink-rgb), 0.16);
-  font-size: var(--fs-md);
-  color: var(--text-strong);
+  max-width: min(460px, calc(100vw - 32px)) !important;
+  padding: 9px var(--space-4) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--popover) !important;
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 12px 32px rgba(var(--ink-rgb), 0.16) !important;
+  font-size: var(--fs-md) !important;
+  line-height: 1.4 !important;
+  color: var(--text-strong) !important;
   backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
 }
 
-.success svg {
-  color: #3fa96b;
-}
-
-.error svg {
-  color: var(--like);
-}
-
-.info svg {
+.infoIcon {
+  flex-shrink: 0;
   color: var(--accent-strong);
 }

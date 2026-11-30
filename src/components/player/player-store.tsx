@@ -1,5 +1,6 @@
 'use client';
 
+import { Flame } from 'lucide-react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from '@/components/ui/toast';
 import { requestAccountRecheck } from '@/lib/account-events';
@@ -645,7 +646,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       toggleChorusOnly: () => {
         const next = !chorusOnly;
         setChorusOnly(next);
-        toast.info(next ? '已开启只听高潮：切歌将直接从高潮起播' : '已关闭只听高潮');
+        toast.info(next ? '已开启只听高潮：切歌将直接从高潮起播' : '已关闭只听高潮', {
+          id: 'chorus-only',
+          icon: <Flame size={16} strokeWidth={1.8} fill={next ? 'currentColor' : 'none'} style={{ color: next ? '#f59e0b' : 'var(--text-muted)', flexShrink: 0 }} />,
+        });
       },
       openLyrics: () => setLyricsOpen(true),
       closeLyrics: () => setLyricsOpen(false),

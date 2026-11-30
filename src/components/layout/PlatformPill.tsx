@@ -2,20 +2,18 @@
 
 import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Menu, toast, type MenuItem } from '@/components/ui';
 import { settings, useSettings } from '@/lib/settings';
 import { SOURCE_NAMES } from '@/server/music/ids';
 import type { CatalogSource } from '@/server/music/types';
 import styles from './PlatformPill.module.css';
 
-/** Authentic vector brand emblems for each supported music platform. */
 export function PlatformIcon({ source, size = 18 }: { source: CatalogSource; size?: number }) {
-  const gradientId = useId();
   switch (source) {
     case 'netease':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandSvg}>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandIcon}>
           <rect width="24" height="24" rx="6" fill="#E60026" />
           <path
             d="M12.3 6.2c2.9 0 5.1 2.2 5.1 5.1 0 3.3-2.6 5.9-5.9 5.9-3.1 0-5.5-2.4-5.5-5.4 0-2.7 2-4.8 4.6-4.8 2.2 0 3.9 1.6 3.9 3.7 0 1.8-1.3 3.1-3 3.1-1.4 0-2.4-1-2.4-2.3 0-1.1.8-1.9 1.8-1.9.8 0 1.4.6 1.4 1.3"
@@ -28,7 +26,7 @@ export function PlatformIcon({ source, size = 18 }: { source: CatalogSource; siz
       );
     case 'qq':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandSvg}>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandIcon}>
           <rect width="24" height="24" rx="6" fill="#FECE00" />
           <path
             d="M14.8 6.3v7.6a3.3 3.3 0 1 1-1.9-3V7.9l3.8-.9v2.2l-1.9.4"
@@ -42,7 +40,7 @@ export function PlatformIcon({ source, size = 18 }: { source: CatalogSource; siz
       );
     case 'kugou':
       return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandSvg}>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandIcon}>
           <rect width="24" height="24" rx="6" fill="#0C8ED9" />
           <path
             d="M8.5 6.8v10.4M8.5 12.1l6.4-5.1M11.2 10.2l4.4 7"
@@ -54,25 +52,8 @@ export function PlatformIcon({ source, size = 18 }: { source: CatalogSource; siz
         </svg>
       );
     case 'kugou-lite':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={styles.brandSvg}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#35D0BA" />
-              <stop offset="1" stopColor="#7C5CFA" />
-            </linearGradient>
-          </defs>
-          <rect width="24" height="24" rx="6" fill={`url(#${gradientId})`} />
-          <circle cx="12" cy="12" r="6.2" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.3" />
-          <path
-            d="M9.6 8.2v7.6M9.6 12l4.8-3.7M11.6 10.6l3.2 5.2"
-            stroke="#fff"
-            strokeWidth="1.95"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
+      // Artwork from KuGou's App Store listing (id1480205582).
+      return <img src="/images/kugou-lite.jpg" alt="" draggable={false} width={size} height={size} className={styles.brandIcon} />;
   }
 }
 

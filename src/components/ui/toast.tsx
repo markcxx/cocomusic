@@ -1,59 +1,61 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { Info } from 'lucide-react';
+import hotToast, { Toaster as HotToaster, type ToastOptions } from 'react-hot-toast';
 import styles from './toast.module.css';
 
-type Tone = 'success' | 'error' | 'info';
-type Item = { id: number; tone: Tone; message: string };
-
-let items: Item[] = [];
-let nextId = 1;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach(listener => listener());
-
-function push(tone: Tone, message: string, ms = 2600) {
-  const id = nextId++;
-  // Same message twice in a row: refresh instead of stacking.
-  items = [...items.filter(item => item.message !== message), { id, tone, message }].slice(-4);
-  emit();
-  setTimeout(() => { items = items.filter(item => item.id !== id); emit(); }, ms);
+function withDefaults(message: string, duration: number, options?: ToastOptions): ToastOptions {
+  return {
+    id: message,
+    duration,
+    ...options,
+  };
 }
 
-/** Fire-and-forget notifications usable from anywhere (stores, handlers). */
+/**
+ * Fire-and-forget notifications backed by `react-hot-toast`.
+ * Keeps `success`, `error`, and `info` ergonomics while exposing `loading`,
+ * `dismiss`, `promise`, and custom `ToastOptions` (such as custom `icon`).
+ */
 export const toast = {
-  success: (message: string) => push('success', message),
-  error: (message: string, durationMs = 4000) => push('error', message, durationMs),
-  info: (message: string) => push('info', message),
+  success: (message: string, options?: ToastOptions) =>
+    hotToast.success(message, withDefaults(message, 2600, options)),
+  error: (message: string, durationOrOptions?: number | ToastOptions) => {
+    const options = typeof durationOrOptions === 'number' ? { duration: durationOrOptions } : durationOrOptions;
+    return hotToast.error(message, withDefaults(message, 4000, options));
+  },
+  info: (message: string, options?: ToastOptions) =>
+    hotToast(message, {
+      icon: <Info size={16} strokeWidth={1.8} className={styles.infoIcon} />,
+      ...withDefaults(message, 2600, options),
+    }),
+  loading: (message: string, options?: ToastOptions) =>
+    hotToast.loading(message, options),
+  promise: hotToast.promise,
+  dismiss: hotToast.dismiss,
 };
 
-const icons = { success: CheckCircle2, error: AlertCircle, info: Info };
-const EMPTY: Item[] = [];
-
 export function Toaster() {
-  const list = useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => items, () => EMPTY);
   return (
-    <div className={styles.stack} role="status" aria-live="polite">
-      <AnimatePresence initial={false}>
-        {list.map(item => {
-          const Icon = icons[item.tone];
-          return (
-            <motion.div
-              key={item.id}
-              layout
-              className={`${styles.toast} ${styles[item.tone]}`}
-              initial={{ opacity: 0, y: -14, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.96, transition: { duration: 0.16 } }}
-              transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-            >
-              <Icon size={16} strokeWidth={1.8} />
-              <span>{item.message}</span>
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
-    </div>
+    <HotToaster
+      position="top-center"
+      gutter={8}
+      containerStyle={{ top: 18, zIndex: 200 }}
+      toastOptions={{
+        className: styles.toast,
+        success: {
+          iconTheme: {
+            primary: '#3fa96b',
+            secondary: '#ffffff',
+          },
+        },
+        error: {
+          iconTheme: {
+            primary: 'var(--like)',
+            secondary: '#ffffff',
+          },
+        },
+      }}
+    />
   );
 }

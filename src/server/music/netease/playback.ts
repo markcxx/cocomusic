@@ -5,13 +5,12 @@ import { NeteaseError, neteaseEapi } from './client';
 import { comments } from './comments';
 import { num, record, rows, text, type Raw } from './mappers';
 
-/** song_url_v1 + chorus window. Uses the stored login when present so VIP members get full tracks. */
-export async function songSource(id: string, quality: AudioQuality = 'exhigh'): Promise<SongSource> {
-  const [data, chorusRaw] = await Promise.all([
-    neteaseEapi<Raw>('/api/song/enhance/player/url/v1', { ids: `[${id}]`, level: quality, encodeType: 'flac' }),
-    neteaseEapi<Raw>('/api/song/chorus', { id: `[${id}]` }, { auth: false }).catch(() => ({} as Raw)),
-  ]);
-  const item = rows(data.data).find(row => text(row.id) === id) ?? rows(data.data)[0];
+async function playbackItem(id: string, quality: AudioQuality) {
+  const data = await neteaseEapi<Raw>('/api/song/enhance/player/url/v1', { ids: `[${id}]`, level: quality, encodeType: 'flac' });
+  return rows(data.data).find(row => text(row.id) === id);
+}
+
+function playbackSource(id: string, item?: Raw): SongSource {
   const url = text(item?.url).replace(/^http:/, 'https:');
   if (!item || !url) {
     const code = num(item?.code);
@@ -22,39 +21,48 @@ export async function songSource(id: string, quality: AudioQuality = 'exhigh'): 
     }
     throw new NeteaseError('暂时无法获取播放地址，可能需要登录或会员', 404);
   }
-  const trialInfo = record(item.freeTrialInfo);
-  const start = num(trialInfo.start);
-  const end = num(trialInfo.end);
+  return audioSource(id, item, url);
+}
+
+function audioSource(id: string, item: Raw, url: string): SongSource {
+  const result = { id, url, bitrate: num(item.br), level: text(item.level) || undefined };
+  if (item.freeTrialInfo == null) return result;
+  const { start: rawStart, end: rawEnd } = record(item.freeTrialInfo);
+  const start = num(rawStart);
+  const end = num(rawEnd);
+  if (start === undefined || end === undefined || start < 0 || end <= start) {
+    throw new NeteaseError('网易云音乐返回的试听片段信息无效');
+  }
+  return { ...result, trial: { start, end } };
+}
+
+export async function songSource(id: string, quality: AudioQuality = 'exhigh'): Promise<SongSource> {
+  const [item, chorusRaw] = await Promise.all([
+    playbackItem(id, quality),
+    neteaseEapi<Raw>('/api/song/chorus', { id: `[${id}]` }, { auth: false }).catch(() => ({} as Raw)),
+  ]);
   const chorusEntry = rows(chorusRaw.chorus)[0];
   const cStart = num(chorusEntry?.startTime);
   const cEnd = num(chorusEntry?.endTime);
   const chorus = cStart !== undefined && cEnd !== undefined && cEnd > cStart
     ? { start: Math.round(cStart / 1000), end: Math.round(cEnd / 1000) }
     : undefined;
-  return {
-    id,
-    url,
-    bitrate: num(item.br),
-    level: text(item.level) || undefined,
-    trial: start !== undefined && end !== undefined && end > start ? { start, end } : undefined,
-    ...(chorus ? { chorus } : {}),
-  };
+  return { ...playbackSource(id, item), ...(chorus ? { chorus } : {}) };
 }
 
-/** Full-file downloads use the dedicated download entitlement. */
+/** Prefer the download file, then try the current account's stream at the requested level. */
 export async function downloadSource(id: string, quality: AudioQuality = 'exhigh'): Promise<SongSource> {
   const data = await neteaseEapi<Raw>('/api/song/enhance/download/url/v1', { id, level: quality, immerseType: 'c51' });
   const item = record(data.data);
   const url = text(item.url).replace(/^http:/, 'https:');
-  if (!url) {
-    const message = '当前账号无法下载该歌曲，请确认登录状态、会员或单曲购买权限';
-    if (item.url === null || item.url === '' || [403, -110].includes(Number(item.code))) throw new DownloadUnavailableError(message, 403);
-    throw new NeteaseError(message, 403);
+  if (url) return audioSource(id, item, url);
+  if (item.url === null || item.url === '' || [403, -105, -110].includes(Number(item.code))) {
+    const playable = await playbackItem(id, quality);
+    const stream = text(playable?.url).replace(/^http:/, 'https:');
+    if (playable && stream) return audioSource(id, playable, stream);
+    throw new DownloadUnavailableError('当前账号在此音质下没有可保存的音频', 403);
   }
-  const trial = record(item.freeTrialInfo);
-  const start = num(trial.start);
-  const end = num(trial.end);
-  return { id, url, bitrate: num(item.br), level: text(item.level) || undefined, trial: start !== undefined && end !== undefined && end > start ? { start, end } : undefined };
+  throw new NeteaseError('网易云音乐未返回有效的下载信息，请稍后重试');
 }
 
 /**

@@ -30,20 +30,43 @@ test('download validation requires consent for a lower quality and separately fo
   assert.throws(() => assertDownloadAccess({ ...source, level: undefined }, options), /未确认/);
 });
 
-test('dedicated download rights are used instead of falling back to playback rights', async t => {
+test('NetEase prefers the download file and falls back to the same song’s actual playback quality', async t => {
   const p = provider('netease', async () => { throw new Error('playback must not be called'); });
   p.downloadSource = async id => ({ id, url: 'https://audio.test/download', level: 'lossless' });
   assert.equal((await resolveDownload(p, '1', 'lossless')).level, 'lossless');
   p.downloadSource = async () => { throw new Error('没有下载权限'); };
   await assert.rejects(resolveDownload(p, '1', 'lossless'), /没有下载权限/);
   let response: object = { code: 200, data: { id: 123, url: 'http://audio.test/download', level: 'lossless', br: 999000 } };
+  let streams: object[] = [];
+  let playerCalls = 0;
   t.mock.method(globalThis, 'fetch', async (url: string | URL | Request) => {
+    if (String(url).includes('/song/enhance/player/url/v1')) {
+      playerCalls++;
+      return Response.json({ code: 200, data: streams });
+    }
     assert.match(String(url), /song\/enhance\/download\/url\/v1/);
     return Response.json(response);
   });
   assert.equal((await downloadSource('123', 'lossless')).url, 'https://audio.test/download');
-  response = { code: 200, data: { id: 123, code: -110, url: null } };
-  await assert.rejects(downloadSource('123', 'lossless'), error => error instanceof DownloadUnavailableError && /会员或单曲购买权限/.test(error.message));
+  assert.equal(playerCalls, 0);
+  response = { code: 200, data: { id: 123, fee: 8, code: -105, url: null } };
+  const track = { id: 123, url: 'http://audio.test/stream', br: 320000, level: 'exhigh' };
+  streams = [track];
+  const full = await downloadSource('123', 'lossless');
+  assert.equal(full.url, 'https://audio.test/stream');
+  assert.equal(full.level, 'exhigh');
+  assert.equal(full.trial, undefined);
+  p.downloadSource = downloadSource;
+  const { options } = await inspectDownloadQualities(p, '123');
+  assert.deepEqual(options.filter(option => option.available).map(option => option.quality), ['exhigh']);
+  streams = [{ ...track, freeTrialInfo: { start: 10, end: 40 } }];
+  const clip = await downloadSource('123', 'exhigh');
+  assert.deepEqual(clip.trial, { start: 10, end: 40 });
+  assert.throws(() => assertDownloadAccess(clip, { quality: 'exhigh', allowTrial: false, allowFallback: false }), /试听/);
+  streams = [{ ...track, freeTrialInfo: { start: 10 } }];
+  await assert.rejects(downloadSource('123', 'exhigh'), /试听片段信息无效/);
+  streams = [{ ...track, id: 321 }];
+  await assert.rejects(downloadSource('123', 'standard'), DownloadUnavailableError);
 });
 
 test('download denial opens only an explicitly allowed same-platform preview', async () => {

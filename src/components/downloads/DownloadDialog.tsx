@@ -65,7 +65,7 @@ function Choices({ tracks }: { tracks: CatalogTrack[] }) {
       </div>
       {(error || unavailable) && (
         <div className={styles.retryRow}>
-          <p className={dialog.error} role="alert">{error || (allowTrial ? '暂未检测到可保存的完整音频或试听片段。' : '暂无可下载的音质。可开启试听片段后再检测。')}</p>
+          <p className={dialog.error} role="alert">{error || (allowTrial ? '暂未检测到可保存的完整音频或试听片段。' : '当前账号暂无可下载的音质。')}</p>
           <Button variant="ghost" icon={<RotateCw size={14} strokeWidth={1.6} />} onClick={retry}>重新检测</Button>
         </div>
       )}
