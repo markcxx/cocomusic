@@ -1,6 +1,12 @@
-import { coverHue } from '@/components/common/Cover';
 import { rgbToHsl } from '@/lib/color';
 import type { Track } from '@/types/music';
+
+/** Same deterministic FNV-1a hue as Cover.tsx, kept CSS-free for pure logic & tests. */
+function seedHue(seed: string) {
+  let value = 2166136261;
+  for (const char of seed) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+  return (value >>> 0) % 360;
+}
 
 export type CrateSortMode = 'order' | 'color' | 'tracks';
 export type CrateLayoutMode = 'shelf' | 'crate';
@@ -157,7 +163,7 @@ export function buildCrateRecords(
       source: bucket.source,
       formatBadge,
       firstIndex: bucket.firstIndex,
-      fallbackHue: coverHue(bucket.coverSeed),
+      fallbackHue: seedHue(bucket.coverSeed),
     };
   });
 }
