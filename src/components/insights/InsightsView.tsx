@@ -704,7 +704,7 @@ export function InsightsView() {
         </div>
       ) : (
         <div className={styles.grid12}>
-          {/* Seasonal banner only during Dec 20 – Jan 10 */}
+          {/* Seasonal banner only during Dec 25 – Jan 10 */}
           {insights.isYearEndSeason && insights.report.totalPlays > 0 && (
             <button type="button" className={cn(styles.span12, styles.seasonBanner)} onClick={() => setReportOpen(true)}>
               <div className={styles.seasonArt} aria-hidden>

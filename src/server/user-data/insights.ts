@@ -422,8 +422,8 @@ export function getListeningInsights(
   const currentYear = now.getFullYear();
   const month = now.getMonth() + 1; // 1..12
   const day = now.getDate();
-  // Only surface the annual report during the year-end window (Dec 20 – Jan 10).
-  const isYearEndSeason = (month === 12 && day >= 20) || (month === 1 && day <= 10);
+  // Only surface the annual report during the year-end window (Dec 25 – Jan 10).
+  const isYearEndSeason = (month === 12 && day >= 25) || (month === 1 && day <= 10);
 
   const yearSet = new Set<number>([currentYear]);
   for (const e of events) yearSet.add(new Date(e.played_at).getFullYear());
@@ -473,7 +473,8 @@ export function getListeningInsights(
   };
 
   const years = [...yearSet].sort((a, b) => b - a);
-  const targetYear = requestedYear && yearSet.has(requestedYear) ? requestedYear : currentYear;
+  const defaultYear = month === 1 && day <= 10 && yearSet.has(currentYear - 1) ? currentYear - 1 : currentYear;
+  const targetYear = requestedYear && yearSet.has(requestedYear) ? requestedYear : defaultYear;
   const yearEvents = events.filter(e => new Date(e.played_at).getFullYear() === targetYear);
 
   // Annual report for targetYear

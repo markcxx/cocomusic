@@ -207,8 +207,11 @@ test('listening insights aggregate cross-platform play_events, heatmap, and annu
 
   const insights = getListeningInsights(db, 2026, dec1Noon);
   assert.equal(insights.isYearEndSeason, false);
-  assert.equal(getListeningInsights(db, 2026, new Date(2026, 11, 25, 10, 0, 0).getTime()).isYearEndSeason, true);
-  assert.equal(getListeningInsights(db, 2026, new Date(2027, 0, 5, 10, 0, 0).getTime()).isYearEndSeason, true);
+  assert.equal(getListeningInsights(db, 2026, new Date(2026, 11, 24, 23, 59, 0).getTime()).isYearEndSeason, false);
+  assert.equal(getListeningInsights(db, 2026, new Date(2026, 11, 25, 0, 0, 0).getTime()).isYearEndSeason, true);
+  const earlyJan = getListeningInsights(db, undefined, new Date(2027, 0, 5, 10, 0, 0).getTime());
+  assert.equal(earlyJan.isYearEndSeason, true);
+  assert.equal(earlyJan.report.year, 2026);
   assert.equal(getListeningInsights(db, 2026, new Date(2027, 0, 15, 10, 0, 0).getTime()).isYearEndSeason, false);
   assert.deepEqual(insights.years, [2026, 2025]);
   assert.equal(insights.summary.totalPlays, 4);
