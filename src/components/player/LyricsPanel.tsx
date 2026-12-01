@@ -116,14 +116,33 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     setPrevActiveState({ songId, active, cascadeKey: naturalStep ? prevActiveState.cascadeKey + 1 : 0 });
   }
   const cascadeKey = prevActiveState.cascadeKey;
+  const hoveringRef = useRef(false);
   const browsingRef = useRef(false);
   const programmaticScroll = useRef(false);
+  const userScrolling = useRef(false);
   const firstScroll = useRef(true);
   const glide = useRef<ReturnType<typeof animate> | null>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const idleDismissTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const userScrollResetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const clearProgrammaticRaf = useRef<number>(0);
 
   const clearRulerTimers = useCallback(() => {
     clearTimeout(snapTimer.current);
+    clearTimeout(idleDismissTimer.current);
+    clearTimeout(userScrollResetTimer.current);
+  }, []);
+
+  // Keep `programmaticScroll` true across two animation frames after our last
+  // `box.scrollTop = ...` write so the browser's queued async `scroll` event is
+  // never mistaken for user scrolling.
+  const releaseProgrammaticScroll = useCallback(() => {
+    cancelAnimationFrame(clearProgrammaticRaf.current);
+    clearProgrammaticRaf.current = requestAnimationFrame(() => {
+      clearProgrammaticRaf.current = requestAnimationFrame(() => {
+        programmaticScroll.current = false;
+      });
+    });
   }, []);
 
   /**
@@ -140,9 +159,10 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     const distance = Math.abs(target - box.scrollTop);
     if (mode === 'snap' && distance < 1.5) return;
     if (mode === 'instant' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cancelAnimationFrame(clearProgrammaticRaf.current);
       programmaticScroll.current = true;
       box.scrollTop = target;
-      requestAnimationFrame(() => { programmaticScroll.current = false; });
+      releaseProgrammaticScroll();
       return;
     }
     // A return glide takes longer when it travels further (capped so it never drags).
@@ -151,15 +171,16 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
       : mode === 'return'
         ? Math.min(0.9, 0.45 + distance / 2400)
         : 0.5;
+    cancelAnimationFrame(clearProgrammaticRaf.current);
     programmaticScroll.current = true;
     glide.current = animate(box.scrollTop, target, {
       duration: durationSec,
       ease: [0.22, 1, 0.36, 1],
       onUpdate: value => { box.scrollTop = value; },
-      onComplete: () => { programmaticScroll.current = false; },
-      onStop: () => { programmaticScroll.current = false; },
+      onComplete: releaseProgrammaticScroll,
+      onStop: releaseProgrammaticScroll,
     });
-  }, []);
+  }, [releaseProgrammaticScroll]);
 
   // Find the lyric line whose vertical centre is closest to the viewport midpoint.
   const findCenterLineIndex = useCallback(() => {
@@ -183,25 +204,51 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
 
   const dismissRuler = useCallback(() => {
     clearRulerTimers();
+    userScrolling.current = false;
     setRulerState(prev => (prev.index === null ? prev : { songId, index: null }));
   }, [clearRulerTimers, songId]);
 
   const scheduleRulerSnap = useCallback((idx: number) => {
-    clearRulerTimers();
+    clearTimeout(snapTimer.current);
+    clearTimeout(idleDismissTimer.current);
     if (!prefs.reduceMotion) {
       snapTimer.current = setTimeout(() => {
         center(idx, 'snap');
       }, 150);
     }
-  }, [clearRulerTimers, prefs.reduceMotion, center]);
+    // If the pointer is not hovering inside the lyrics panel (e.g. touch scroll or
+    // trackpad momentum after leaving), automatically dismiss the ruler once idle
+    // so playback auto-scroll can never get stuck.
+    idleDismissTimer.current = setTimeout(() => {
+      userScrolling.current = false;
+      if (!hoveringRef.current) {
+        setRulerState(prev => (prev.index === null ? prev : { songId, index: null }));
+      }
+    }, 1800);
+  }, [prefs.reduceMotion, center, songId]);
 
   // Browsing: stop any glide so the user's own scroll is not fought.
   useEffect(() => {
+    hoveringRef.current = hovering;
     browsingRef.current = browsing;
     if (hovering) glide.current?.stop();
   }, [browsing, hovering]);
+
+  // If the window loses focus while hovering, clear hover & ruler so lyrics keep following.
+  useEffect(() => {
+    const onBlur = () => {
+      if (!hoveringRef.current && !userScrolling.current) return;
+      hoveringRef.current = false;
+      setHovering(false);
+      dismissRuler();
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [dismissRuler]);
+
   useEffect(() => () => {
     clearRulerTimers();
+    cancelAnimationFrame(clearProgrammaticRaf.current);
     glide.current?.stop();
   }, [clearRulerTimers]);
 
@@ -235,18 +282,26 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
   }, [center, lines.length]);
 
   const handleUserScroll = useCallback(() => {
-    if (!synced || !lines.length || programmaticScroll.current) return;
+    // Only treat scroll events as seeking when they come from actual user input
+    // (wheel / touch / scrollbar drag) and not from our own animations or layout shifts.
+    if (!synced || !lines.length || programmaticScroll.current || !userScrolling.current) return;
+    clearTimeout(userScrollResetTimer.current);
+    userScrollResetTimer.current = setTimeout(() => { userScrolling.current = false; }, 450);
     const idx = findCenterLineIndex();
     if (idx === null) return;
     setRulerState(prev => (prev.songId === songId && prev.index === idx ? prev : { songId, index: idx }));
     scheduleRulerSnap(idx);
   }, [synced, lines.length, findCenterLineIndex, songId, scheduleRulerSnap]);
 
-  const handleWheel = useCallback(() => {
+  const markUserScroll = useCallback(() => {
     if (!synced || !lines.length) return;
-    // Cancel any running snap/return glide immediately so wheel input feels direct.
+    userScrolling.current = true;
+    clearTimeout(userScrollResetTimer.current);
+    userScrollResetTimer.current = setTimeout(() => { userScrolling.current = false; }, 450);
+    // Cancel any running snap/return glide immediately so user input feels direct.
     if (glide.current) {
       glide.current.stop();
+      cancelAnimationFrame(clearProgrammaticRaf.current);
       programmaticScroll.current = false;
     }
   }, [synced, lines.length]);
@@ -274,13 +329,11 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
       className={styles.panelWrap}
       onPointerEnter={event => {
         if (event.pointerType !== 'mouse') return;
+        hoveringRef.current = true;
         setHovering(true);
-        if (synced && lines.length) {
-          const idx = findCenterLineIndex() ?? Math.max(0, active);
-          setRulerState({ songId, index: idx });
-        }
       }}
       onPointerLeave={() => {
+        hoveringRef.current = false;
         setHovering(false);
         dismissRuler();
       }}
@@ -291,7 +344,8 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
         style={{ '--lyric-size': `${prefs.lyricsFontSize}px` } as React.CSSProperties}
         // Own scroller: wheel browses lyrics, and chains to the page (comments) at either end.
         data-scroll-native
-        onWheel={handleWheel}
+        onWheel={markUserScroll}
+        onTouchStart={markUserScroll}
         onScroll={handleUserScroll}
         aria-label="歌词"
       >
