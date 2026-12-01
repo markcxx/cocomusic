@@ -1,8 +1,111 @@
-.error {
+/* ───────── Minimalist 404-Style Error State ───────── */
+
+.errorStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  min-height: 360px;
+  padding: 52px 24px 68px;
+}
+
+.spotSvg {
+  width: 220px;
+  height: auto;
+  color: var(--text);
+  overflow: visible;
+}
+
+.svgNote {
+  animation: noteFloat 3.6s ease-in-out infinite;
+  transform-origin: 144px 26px;
+}
+
+@keyframes noteFloat {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.errorMessage {
+  margin: 0;
+  max-width: 360px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+.errorActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.primaryRetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.24);
+  cursor: pointer;
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+}
+
+.primaryRetry:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(var(--accent-rgb), 0.32);
+}
+
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.secondaryAction:hover {
+  background: var(--chip-hover, var(--accent-tint));
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+/* ───────── Compact Inline Error Strip (e.g. Filter Bar) ───────── */
+
+.errorCompact {
   display: flex;
   align-items: center;
   gap: var(--space-2_5);
-  padding: var(--space-4) var(--space-5);
+  padding: 10px 12px 10px 14px;
   border-radius: var(--radius-card);
   background: var(--chip);
   box-shadow: inset 0 0 0 1px var(--glass-edge);
@@ -10,25 +113,41 @@
   color: var(--text);
 }
 
-.error svg {
+.compactBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
+}
+
+.compactText {
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
-.error button {
+.compactRetry {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1_5);
+  gap: 5px;
   margin-left: auto;
-  padding: var(--space-1_5) var(--space-3);
+  height: 30px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--accent-tint);
-  font-size: var(--fs-md);
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--accent-strong);
+  cursor: pointer;
   transition: background-color 180ms ease;
 }
 
-.error button:hover {
+.compactRetry:hover {
   background: var(--accent-tint-strong);
 }
 
@@ -36,15 +155,40 @@
   display: inline-flex;
 }
 
+/* ───────── Empty State ───────── */
+
 .empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: 96px 0;
+  justify-content: center;
+  gap: var(--space-3_5);
+  min-height: 280px;
+  padding: 72px 24px;
+  text-align: center;
   font-size: var(--fs-md);
   color: var(--text-muted);
 }
+
+.emptyBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  color: var(--text-secondary);
+}
+
+.emptyMessage {
+  max-width: 340px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+/* ───────── Shimmer Skeleton ───────── */
 
 .skeleton {
   position: relative;
@@ -73,6 +217,8 @@
   }
 }
 
+/* ───────── Dark Mode & Reduced Motion ───────── */
+
 :global([data-theme='dark']) .skeleton,
 :global(html[data-color-scheme='dark']) .skeleton {
   background: rgba(255, 255, 255, 0.08);
@@ -83,7 +229,22 @@
   background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
 }
 
-:global([data-theme='dark']) .error {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.85);
+:global([data-theme='dark']) .secondaryAction,
+:global(html[data-color-scheme='dark']) .secondaryAction,
+:global([data-theme='dark']) .errorCompact,
+:global(html[data-color-scheme='dark']) .errorCompact,
+:global([data-theme='dark']) .emptyBadge,
+:global(html[data-color-scheme='dark']) .emptyBadge {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+:global([data-theme='dark']) .secondaryAction:hover,
+:global(html[data-color-scheme='dark']) .secondaryAction:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svgNote {
+    animation: none;
+  }
 }

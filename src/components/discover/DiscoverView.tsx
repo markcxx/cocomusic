@@ -58,7 +58,7 @@ export function DiscoverView() {
       <CollapsingHeader title="歌单广场" subtitle="按语种、风格、场景和情感找到喜欢的歌单" />
 
       <div ref={filtersRef} className={styles.filters}>
-        {categories.error ? <ErrorState message={categories.error} onRetry={categories.retry} /> : !groups.length ? (
+        {categories.error ? <ErrorState compact message={categories.error} onRetry={categories.retry} /> : !groups.length ? (
           <div className={styles.filterSkeleton}>{Array.from({ length: 5 }, (_, index) => <SkeletonBlock key={index} className={styles.skeletonRow} />)}</div>
         ) : (
           <>
