@@ -1,0 +1,601 @@
+.stickyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.stickyMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stickyMeta svg {
+  color: var(--accent-strong);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 88px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.emptyState strong {
+  font-size: var(--fs-xl);
+  font-weight: 500;
+  color: var(--text-strong);
+}
+
+.emptyState span {
+  font-size: var(--fs-sm);
+}
+
+/* ───────── Strict 12-Column Aligned Grid ───────── */
+
+.grid12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding-bottom: var(--space-8);
+}
+
+.span12 { grid-column: span 12; }
+.span6 { grid-column: span 6; }
+.span4 { grid-column: span 4; }
+
+@media (max-width: 1060px) {
+  .span6 { grid-column: span 12; }
+  .span4 { grid-column: span 6; }
+}
+
+@media (max-width: 720px) {
+  .span4 { grid-column: span 12; }
+}
+
+/* ───────── Seasonal Annual Report Banner (Dec 20 – Jan 10 only) ───────── */
+
+.seasonBanner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3_5);
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid rgba(var(--accent-rgb), 0.24);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(120% 180% at 100% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%),
+    var(--card);
+  text-align: left;
+  cursor: pointer;
+}
+
+.seasonArt {
+  position: relative;
+  flex-shrink: 0;
+  width: 62px;
+  height: 50px;
+}
+
+.seasonDisc {
+  position: absolute;
+  top: 4px;
+  left: 18px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.24) 0 18%, #16161b 19% 100%);
+}
+
+.seasonCover {
+  position: relative;
+  z-index: 1;
+}
+
+.seasonBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seasonEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.seasonBody strong {
+  font-size: var(--fs-md);
+  color: var(--text-strong);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.seasonCta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+/* ───────── Section 1: Borderless Editorial KPI Band ───────── */
+
+.kpiBand {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 6px 0 14px;
+  border-bottom: 1px solid var(--glass-edge);
+}
+
+@media (max-width: 1060px) {
+  .kpiBand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+}
+
+.kpiItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px;
+  border-right: 1px solid var(--glass-edge);
+  min-width: 0;
+}
+
+.kpiItem:first-child {
+  padding-left: 2px;
+}
+
+.kpiItem:last-child {
+  border-right: 0;
+}
+
+.kpiLabel {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.kpiValue {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiValue small {
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kpiSub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.streakInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #16a34a;
+  font-weight: 500;
+}
+
+:global(html[data-theme='dark']) .streakInline {
+  color: #4ade80;
+}
+
+/* ───────── Chart Panels (Airy Surface + Top-Right Pastel Corner Glow) ───────── */
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+
+.panel:hover {
+  border-color: rgba(var(--ink-rgb), 0.14);
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -30px;
+  right: -18px;
+  z-index: 0;
+  width: 55%;
+  height: 64px;
+  border-radius: 999px;
+  filter: blur(26px);
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.panel:hover::before {
+  opacity: 0.86;
+}
+
+:global(html[data-theme='dark']) .panel::before {
+  opacity: 0.34;
+}
+
+:global(html[data-theme='dark']) .panel:hover::before {
+  opacity: 0.48;
+}
+
+.glowRainbow::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.44) 26%, rgba(74, 222, 128, 0.46) 52%, rgba(250, 204, 21, 0.48) 76%, rgba(251, 146, 60, 0.48) 100%);
+}
+
+.glowMint::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.4) 30%, rgba(52, 211, 153, 0.46) 68%, rgba(163, 230, 53, 0.4) 100%);
+}
+
+.glowViolet::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(129, 140, 248, 0.4) 30%, rgba(192, 132, 252, 0.46) 66%, rgba(244, 114, 182, 0.4) 100%);
+}
+
+.glowPeach::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.4) 30%, rgba(251, 146, 60, 0.46) 65%, rgba(248, 113, 113, 0.44) 100%);
+}
+
+.glowSky::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.44) 35%, rgba(99, 102, 241, 0.4) 100%);
+}
+
+.glowAmber::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(250, 204, 21, 0.44) 35%, rgba(245, 158, 11, 0.44) 100%);
+}
+
+.panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panelTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.iconBox {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(var(--ink-rgb), 0.055);
+  color: var(--text-strong);
+}
+
+.panelTitleGroup h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+  line-height: 1.3;
+}
+
+.panelTitleGroup p {
+  margin: 1px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.panelTag {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--ink-rgb), 0.045);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4-period summary under 24h bar chart */
+.periodStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.periodCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(var(--ink-rgb), 0.035);
+  font-size: 12px;
+}
+
+.periodCell span {
+  color: var(--text-body);
+}
+
+.periodCell small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.periodCell strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Heatmap legend */
+.heatLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.heatLegend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+.heatLegend i[data-level='1'] { background: rgba(var(--accent-rgb), 0.28); }
+.heatLegend i[data-level='2'] { background: rgba(var(--accent-rgb), 0.52); }
+.heatLegend i[data-level='3'] { background: rgba(var(--accent-rgb), 0.76); }
+.heatLegend i[data-level='4'] { background: var(--accent); }
+
+/* Discovery vs Loop spectrum */
+.spectrumBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: rgba(var(--ink-rgb), 0.03);
+}
+
+.spectrumLabels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.spectrumLabels strong {
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.spectrumTrack {
+  position: relative;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--ink-rgb), 0.08);
+}
+
+.spectrumFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.4), var(--accent));
+}
+
+.spectrumThumb {
+  position: absolute;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+}
+
+/* ───────── Section 7: Open Editorial 4+4+4 Ranked Lists (Non-Card Surface) ───────── */
+
+.openRankCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-edge);
+  min-width: 0;
+}
+
+.openRankHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.openRankHead h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.openRankHead span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.openList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.openRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  text-align: left;
+  overflow: hidden;
+  transition: background-color 140ms ease;
+}
+
+.openRowClickable {
+  cursor: pointer;
+}
+
+.openRowClickable:disabled {
+  cursor: default;
+}
+
+.openBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-lg);
+  background: rgba(var(--accent-rgb), 0.065);
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+
+.openRow:hover .openBar {
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+.openNum,
+.openCoverWrap,
+.openCover,
+.openMeta,
+.openVal {
+  position: relative;
+  z-index: 1;
+}
+
+.openNum {
+  width: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.openNumTop {
+  color: var(--accent-strong);
+}
+
+.openCoverWrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.openCover {
+  flex-shrink: 0;
+}
+
+.openPlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.openRowClickable:hover:not(:disabled) .openPlay {
+  opacity: 1;
+}
+
+.openMeta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.openMeta strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-strong);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.openMeta small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.openVal {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.openEmpty {
+  padding: 24px 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

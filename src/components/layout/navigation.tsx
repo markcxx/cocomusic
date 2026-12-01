@@ -18,6 +18,7 @@ export type Route =
   | { name: 'liked' }
   | { name: 'daily-songs' }
   | { name: 'recent' }
+  | { name: 'insights' }
   | { name: 'local' }
   | { name: 'downloads' }
   | { name: 'settings' }
@@ -50,6 +51,7 @@ export const routeTitles: Record<RouteName, string> = {
   liked: '我喜欢',
   'daily-songs': '每日推荐歌曲',
   recent: '最近播放',
+  insights: '听歌印记',
   local: '本地音乐',
   downloads: '下载管理',
   settings: '设置',

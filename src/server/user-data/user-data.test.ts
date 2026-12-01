@@ -8,6 +8,7 @@ import type { Track } from '../../types/music.ts';
 import { openDatabase } from '../db/database.ts';
 import { SCHEMA_VERSION } from '../db/migrations.ts';
 import { readDownloadJobs, readDownloadSettings, readLibraryFolders, readLibraryTrack } from '../local/rows.ts';
+import { getListeningInsights } from './insights.ts';
 import { importRendererData, rendererImportPending } from './legacy.ts';
 import { listRecentPlays, readPlayer, recordPlay, removeRecentPlays, saveQueue } from './listening.ts';
 import { addTracks, createPlaylist, deletePlaylist, getPlaylist, listPlaylists, removeTracks, renamePlaylist } from './playlists.ts';
@@ -186,4 +187,58 @@ test('damaged queue rolls back the hand-over and remains recoverable on retry', 
   assert.equal(rendererImportPending(db), false);
   assert.equal(readPlayer(db).currentId, 'netease:1');
   assert.equal(listRecentPlays(db)[0].count, 2);
+});
+
+test('listening insights aggregate cross-platform play_events, heatmap, and annual report', t => {
+  const db = freshDb(t);
+  const dec1Noon = new Date(2026, 11, 1, 12, 30, 0).getTime();
+  const dec1Late = new Date(2026, 11, 1, 2, 47, 0).getTime();
+  const nov28Eve = new Date(2026, 10, 28, 22, 15, 0).getTime();
+  const prevYear = new Date(2025, 6, 10, 18, 0, 0).getTime();
+
+  const songA = netease('a', { title: '晴天', artist: '周杰伦', album: '叶惠美', duration: 269, cover: 'a.jpg' });
+  const songB = track('qq:b', { songId: 'b', source: 'qq', title: '稻香', artist: '周杰伦', album: '魔杰座', duration: 223 });
+  const songLocal = track('local:c', { localId: 'c', title: '夜曲', artist: '周杰伦', album: '十一月的萧邦', duration: 226 });
+
+  recordPlay(db, songA, dec1Noon);
+  recordPlay(db, songA, dec1Late);
+  recordPlay(db, songB, nov28Eve);
+  recordPlay(db, songLocal, prevYear);
+
+  const insights = getListeningInsights(db, 2026, dec1Noon);
+  assert.equal(insights.isYearEndSeason, false);
+  assert.equal(getListeningInsights(db, 2026, new Date(2026, 11, 25, 10, 0, 0).getTime()).isYearEndSeason, true);
+  assert.equal(getListeningInsights(db, 2026, new Date(2027, 0, 5, 10, 0, 0).getTime()).isYearEndSeason, true);
+  assert.equal(getListeningInsights(db, 2026, new Date(2027, 0, 15, 10, 0, 0).getTime()).isYearEndSeason, false);
+  assert.deepEqual(insights.years, [2026, 2025]);
+  assert.equal(insights.summary.totalPlays, 4);
+  assert.equal(insights.summary.heatmap.length, 26 * 7);
+  assert.equal(insights.summary.dailyTrend.length, 30);
+  assert.equal(insights.summary.monthly.length, 12);
+  assert.equal(insights.summary.weekday.length, 7);
+  assert.equal(insights.summary.punchCard.length, 4);
+  assert.equal(insights.summary.dayPeriods.length, 4);
+  assert.equal(insights.summary.durationBuckets.length, 4);
+  assert.equal(insights.summary.topAlbums[0]?.name, '叶惠美');
+  assert.equal(insights.summary.platforms.length, 3);
+
+  const range7d = getListeningInsights(db, 2026, dec1Noon, '7d');
+  assert.equal(range7d.summary.range, '7d');
+  assert.equal(range7d.summary.totalPlays, 3);
+  assert.equal(range7d.summary.dailyTrend.length, 7);
+
+  assert.equal(insights.report.year, 2026);
+  assert.equal(insights.report.totalPlays, 3);
+  assert.equal(insights.report.topTrack?.title, '晴天');
+  assert.equal(insights.report.topTrack?.count, 2);
+  assert.equal(insights.report.topArtist?.name, '周杰伦');
+  assert.equal(insights.report.busiestMonth?.month, 12);
+  assert.equal(insights.report.lateNightTrack?.title, '晴天');
+  assert.equal(insights.report.busiestDay?.count, 2);
+
+  // Clearing recent plays also clears play_events.
+  removeRecentPlays(db);
+  const empty = getListeningInsights(db, 2026, dec1Noon);
+  assert.equal(empty.summary.totalPlays, 0);
+  assert.equal(empty.report.totalPlays, 0);
 });

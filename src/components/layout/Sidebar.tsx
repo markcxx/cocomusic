@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Clapperboard, Compass, Download, HardDrive, Heart, History, House, Menu, Mic2, PanelLeftClose, PanelLeftOpen, Settings, TrendingUp, type LucideIcon } from 'lucide-react';
+import { Activity, Clapperboard, Compass, Download, HardDrive, Heart, History, House, Menu, Mic2, PanelLeftClose, PanelLeftOpen, Settings, TrendingUp, type LucideIcon } from 'lucide-react';
 import { SidebarPlaylists } from '@/components/account/SidebarPlaylists';
 import { BrandMark } from '@/components/common/BrandMark';
 import { SidebarLocalPlaylists } from '@/components/playlists/SidebarLocalPlaylists';
@@ -12,7 +12,7 @@ import { useNavigation, type Route } from './navigation';
 import styles from './Sidebar.module.css';
 
 /** Sidebar destinations are parameterless routes. Fluent pins settings to the footer. */
-type SimpleRoute = 'home' | 'discover' | 'artists' | 'charts' | 'mvs' | 'liked' | 'recent' | 'local' | 'downloads' | 'settings';
+type SimpleRoute = 'home' | 'discover' | 'artists' | 'charts' | 'mvs' | 'liked' | 'recent' | 'insights' | 'local' | 'downloads' | 'settings';
 type NavItem = { id: SimpleRoute; label: string; icon: LucideIcon };
 
 const libraryGroup: NavItem[] = [
@@ -26,6 +26,7 @@ const libraryGroup: NavItem[] = [
 const mineGroup: NavItem[] = [
   { id: 'liked', label: '我喜欢', icon: Heart },
   { id: 'recent', label: '最近播放', icon: History },
+  { id: 'insights', label: '听歌印记', icon: Activity },
   { id: 'local', label: '本地音乐', icon: HardDrive },
   { id: 'downloads', label: '下载管理', icon: Download },
 ];

@@ -39,3 +39,146 @@ export type LegacyFileProblem = { file: string; path: string };
 
 /** Saved play queue (restored paused on launch) and where the current song was. */
 export type PlayerSnapshot = { queue: Track[]; currentId?: string; position?: { id: string; t: number } };
+
+/* ───────── Listening footprint & annual report ───────── */
+
+export type ListeningSource = CatalogSource | 'local';
+export type InsightsRange = '7d' | '30d' | 'year' | 'all';
+
+export interface HeatmapDay {
+  /** YYYY-MM-DD in local time. */
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface PlatformShare {
+  source: ListeningSource;
+  label: string;
+  count: number;
+  share: number;
+}
+
+export interface RankedTrack {
+  trackId: string;
+  title: string;
+  artist: string;
+  album?: string;
+  cover?: string;
+  source: ListeningSource;
+  count: number;
+  firstPlayedAt: number;
+  lastPlayedAt: number;
+  /** Full Track snapshot when still present in recent_plays, so UI can play directly. */
+  track?: Track;
+}
+
+export interface RankedArtist {
+  name: string;
+  count: number;
+  songCount: number;
+  cover?: string;
+}
+
+export interface RankedAlbum {
+  name: string;
+  artist: string;
+  count: number;
+  cover?: string;
+}
+
+export interface DailyTrendPoint {
+  /** YYYY-MM-DD in local time. */
+  date: string;
+  count: number;
+  minutes: number;
+}
+
+export interface DurationBucket {
+  id: 'short' | 'medium' | 'long' | 'epic';
+  label: string;
+  count: number;
+  share: number;
+}
+
+export interface DayPeriodShare {
+  id: 'night' | 'morning' | 'afternoon' | 'evening';
+  label: string;
+  range: string;
+  count: number;
+  share: number;
+}
+
+export interface ListeningSummary {
+  range: InsightsRange;
+  totalPlays: number;
+  uniqueTracks: number;
+  uniqueArtists: number;
+  uniqueAlbums: number;
+  totalMinutes: number;
+  activeDays: number;
+  streakDays: number;
+  longestStreak: number;
+  /** Last 26 weeks (182 days) aligned Monday → Sunday. */
+  heatmap: HeatmapDay[];
+  /** Chronological daily play counts & listening minutes for the trend chart. */
+  dailyTrend: DailyTrendPoint[];
+  /** 12 months (1..12) play counts and listening minutes. */
+  monthly: Array<{ month: number; count: number; minutes: number }>;
+  /** 24 buckets for hours 0..23 in local time. */
+  hourly: number[];
+  /** 4 coarse day-period buckets (凌晨 / 上午 / 下午 / 夜晚). */
+  dayPeriods: DayPeriodShare[];
+  /** 7 buckets Monday (0) .. Sunday (6). */
+  weekday: number[];
+  /** Non-zero [hour (0..23), weekday (0=Mon..6=Sun), count] tuples for punch-card scatter. */
+  punchCard: Array<[number, number, number]>;
+  /** Share of plays occurring on Saturday & Sunday (0..1). */
+  weekendShare: number;
+  /** Track length preference distribution. */
+  durationBuckets: DurationBucket[];
+  /** Ratio of unique tracks to total plays (0..1; higher = more exploratory, lower = more looping). */
+  discoveryRate: number;
+  peakHour: number;
+  chronotype: string;
+  platforms: PlatformShare[];
+  topTracks: RankedTrack[];
+  topArtists: RankedArtist[];
+  topAlbums: RankedAlbum[];
+}
+
+export interface AnnualReport {
+  year: number;
+  totalPlays: number;
+  uniqueTracks: number;
+  uniqueArtists: number;
+  totalMinutes: number;
+  activeDays: number;
+  longestStreak: number;
+  /** 12 months, index 0 = Jan .. 11 = Dec. */
+  monthly: Array<{ month: number; count: number }>;
+  busiestMonth: { month: number; count: number } | null;
+  topTrack: RankedTrack | null;
+  topTracks: RankedTrack[];
+  topArtist: RankedArtist | null;
+  topArtists: RankedArtist[];
+  platforms: PlatformShare[];
+  hourly: number[];
+  peakHour: number;
+  chronotype: string;
+  lateNightTrack: { title: string; artist: string; cover?: string; playedAt: number } | null;
+  busiestDay: { date: string; count: number; topTitle: string } | null;
+  persona: {
+    title: string;
+    subtitle: string;
+    tags: string[];
+  };
+}
+
+export interface ListeningInsights {
+  summary: ListeningSummary;
+  years: number[];
+  report: AnnualReport;
+  /** True during the year-end window (Dec 20 – Jan 10) when the annual report surfaces. */
+  isYearEndSeason: boolean;
+}

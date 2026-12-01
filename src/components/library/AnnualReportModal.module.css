@@ -1,0 +1,851 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  background: #100f16;
+  color: #f7f5f0;
+  overflow: hidden;
+  -webkit-app-region: no-drag;
+}
+
+.backdrop {
+  position: absolute;
+  inset: -18%;
+  filter: blur(90px) saturate(1.35) brightness(0.42);
+  transform: scale(1.12);
+  pointer-events: none;
+}
+
+.backdropImg {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 70% at 50% 18%, rgba(245, 184, 100, 0.14), transparent 62%),
+    radial-gradient(80% 70% at 50% 100%, rgba(0, 0, 0, 0.65), transparent 72%);
+  pointer-events: none;
+}
+
+/* ───────── Top bar ───────── */
+
+.topBar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 20px 32px 12px;
+}
+
+:global(html[data-platform='darwin']) .topBar {
+  padding-left: 88px;
+}
+
+.progressTrack {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  max-width: 520px;
+}
+
+.progressSeg {
+  height: 3.5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.progressDone {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.progressActive {
+  background: #fff;
+}
+
+.topControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.yearSwitch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.yearPill {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.yearPillActive {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.closeBtn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+/* ───────── Stage ───────── */
+
+.stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 0;
+  padding: 0 28px;
+}
+
+.navBtn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background-color 160ms ease, opacity 160ms ease, transform 160ms ease;
+}
+
+.navBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  transform: scale(1.05);
+}
+
+.navBtn:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.slideViewport {
+  flex: 1;
+  max-width: 920px;
+  min-width: 0;
+}
+
+.slide {
+  width: 100%;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #f5b864;
+  text-transform: uppercase;
+}
+
+/* ───────── Slide 0: Cover ───────── */
+
+.coverSlide {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.watermarkYear {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(120px, 18vw, 220px);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.055);
+  pointer-events: none;
+  user-select: none;
+}
+
+.coverVinylHero {
+  position: relative;
+  width: 242px;
+  height: 196px;
+  margin-bottom: 6px;
+}
+
+.heroDisc {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #f5b864 0 12%, #15151b 13% 100%);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  animation: slowSpin 18s linear infinite;
+}
+
+@keyframes slowSpin {
+  to { rotate: 360deg; }
+}
+
+.heroCover {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52);
+}
+
+.displayTitle {
+  margin: 0;
+  font-size: clamp(32px, 4.4vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.displaySub {
+  margin: 0;
+  max-width: 520px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.personaTag {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.heroStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 620px;
+  margin-top: 8px;
+  padding: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+}
+
+.heroStats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.heroStats strong {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.heroStats span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.primaryCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 11px 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #f5b864;
+  color: #1a140d;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 160ms ease, transform 160ms ease;
+}
+
+.primaryCta:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.primaryCta:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ───────── Slide 1: Song of the Year ───────── */
+
+.songSlide {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.songArtCol {
+  display: flex;
+  justify-content: center;
+}
+
+.songSleeve {
+  position: relative;
+  width: 318px;
+  height: 260px;
+}
+
+.songDisc {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  width: 236px;
+  height: 236px;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at center, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at center, #f5b864 0 14%, #111116 15% 100%);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.55);
+  animation: slowSpin 16s linear infinite;
+}
+
+.songCover {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.52);
+}
+
+.songMetaCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.slideHeading {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.slideArtist {
+  margin: 0;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.bigCounter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.bigCounter strong {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  color: #f5b864;
+  font-variant-numeric: tabular-nums;
+}
+
+.bigCounter span {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.storyCopy {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.playSongBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.playSongBtn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* ───────── Slide 2: Artist & Platforms ───────── */
+
+.splitSlide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  align-items: start;
+}
+
+.splitCol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(18px);
+}
+
+.subHeading {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.rankList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.rankRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rankNum {
+  width: 22px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f5b864;
+  font-variant-numeric: tabular-nums;
+}
+
+.rankName {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rankVal {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.platformStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.platformRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.platformRowHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+}
+
+.platformName {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+
+.platformName i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.platformPct {
+  color: rgba(255, 255, 255, 0.64);
+  font-variant-numeric: tabular-nums;
+}
+
+.platformTrack {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.platformFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+/* ───────── Slide 3: Time & Months ───────── */
+
+.timeSlide {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.monthChart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  padding: 24px 22px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.monthCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.monthBarWrap {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 124px;
+}
+
+.monthBar {
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background-color 160ms ease;
+}
+
+.monthBarPeak {
+  background: #f5b864;
+}
+
+.monthLabel {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.momentGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.momentCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.momentEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #f5b864;
+}
+
+.momentCard strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.momentCard small {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* ───────── Slide 4: Collector Poster & Export ───────── */
+
+.posterSlide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 44px;
+}
+
+.posterPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 300px;
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(165deg, #181620 0%, #0d0c11 100%);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+  color: #f8f6f2;
+}
+
+.posterPreview[data-poster-theme='paper'] {
+  border-color: rgba(29, 26, 22, 0.14);
+  background: linear-gradient(165deg, #f6f1e7 0%, #eae1d2 100%);
+  color: #1d1a16;
+}
+
+.posterPreview[data-poster-theme='aura'] {
+  border-color: rgba(167, 139, 250, 0.28);
+  background:
+    radial-gradient(110% 70% at 90% 0%, rgba(139, 92, 246, 0.35), transparent 60%),
+    linear-gradient(165deg, #241b3f 0%, #11162a 100%);
+  color: #f7f8fc;
+}
+
+.posterHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  opacity: 0.62;
+}
+
+.posterTitleBlock strong {
+  display: block;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 0.95;
+  color: #f5b864;
+}
+
+.posterPreview[data-poster-theme='paper'] .posterTitleBlock strong {
+  color: #c84231;
+}
+
+.posterPreview[data-poster-theme='aura'] .posterTitleBlock strong {
+  color: #a78bfa;
+}
+
+.posterTitleBlock h3 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.posterHero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.posterHeroMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.posterHeroMeta small {
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+.posterHeroMeta strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.posterHeroMeta span {
+  font-size: 11px;
+  opacity: 0.72;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.posterMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.posterMetrics > div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.posterMetrics small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.64;
+}
+
+.posterMetrics strong {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.posterTopList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.posterTopRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.posterTopRow span {
+  font-weight: 700;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.posterTopRow strong {
+  flex: 1;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.posterTopRow small {
+  opacity: 0.62;
+  font-variant-numeric: tabular-nums;
+}
+
+.posterFoot {
+  font-size: 10px;
+  opacity: 0.5;
+  text-align: center;
+}
+
+.posterActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.themeRow {
+  display: flex;
+  gap: 8px;
+}
+
+.themeBtn {
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.themeBtnActive {
+  border-color: #f5b864;
+  background: rgba(245, 184, 100, 0.18);
+  color: #fff;
+}
+
+/* ───────── Footer ───────── */
+
+.footerHint {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 36px 20px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroDisc,
+  .songDisc {
+    animation: none;
+  }
+}

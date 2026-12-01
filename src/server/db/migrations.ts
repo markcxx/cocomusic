@@ -64,6 +64,47 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX download_jobs_song ON download_jobs (source, song_id);
     `);
   },
+  // 2 — append-only listening event log for cross-platform heatmaps and annual reports.
+  // Backfills existing recent_plays rows so listeners immediately see their history.
+  db => {
+    db.exec(`
+      CREATE TABLE play_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        track_id TEXT NOT NULL,
+        source TEXT NOT NULL,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        album TEXT,
+        duration INTEGER NOT NULL DEFAULT 0,
+        cover TEXT,
+        played_at INTEGER NOT NULL
+      );
+      CREATE INDEX play_events_time ON play_events (played_at);
+      CREATE INDEX play_events_track ON play_events (track_id);
+    `);
+    const rows = db.prepare('SELECT track_id, track, played_at FROM recent_plays').all() as Array<{ track_id: string; track: string; played_at: number }>;
+    const insert = db.prepare(
+      'INSERT INTO play_events (track_id, source, title, artist, album, duration, cover, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    for (const row of rows) {
+      try {
+        const parsed = JSON.parse(row.track) as { source?: string; localId?: string; title?: string; artist?: string; album?: string; duration?: number; cover?: string };
+        const source = parsed.localId ? 'local' : (parsed.source ?? 'netease');
+        insert.run(
+          row.track_id,
+          source,
+          parsed.title || '未知歌曲',
+          parsed.artist || '未知歌手',
+          parsed.album ?? null,
+          Math.max(0, Math.round(parsed.duration ?? 0)),
+          parsed.cover ?? null,
+          row.played_at,
+        );
+      } catch {
+        // Ignore malformed legacy rows.
+      }
+    }
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

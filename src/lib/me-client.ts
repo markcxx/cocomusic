@@ -1,10 +1,10 @@
 'use client';
 
 import { persistentStorage } from './persistent-storage';
-import type { LegacyFileProblem, LocalPlaylist, LocalPlaylistSummary, PlayerSnapshot, PlaylistOrigin, RecentPlay } from '@/server/user-data/types';
+import type { InsightsRange, LegacyFileProblem, ListeningInsights, LocalPlaylist, LocalPlaylistSummary, PlayerSnapshot, PlaylistOrigin, RecentPlay } from '@/server/user-data/types';
 import type { Track } from '@/types/music';
 
-export type { LegacyFileProblem, LocalPlaylist, LocalPlaylistSummary, PlayerSnapshot, PlaylistOrigin, RecentPlay } from '@/server/user-data/types';
+export type { AnnualReport, DailyTrendPoint, DayPeriodShare, DurationBucket, HeatmapDay, InsightsRange, LegacyFileProblem, ListeningInsights, ListeningSource, ListeningSummary, LocalPlaylist, LocalPlaylistSummary, PlatformShare, PlayerSnapshot, PlaylistOrigin, RankedAlbum, RankedArtist, RankedTrack, RecentPlay } from '@/server/user-data/types';
 export { PLAYLIST_NAME_MAX, PLAYLIST_TRACK_LIMIT, QUEUE_LIMIT, RECENT_PLAYS_LIMIT } from '@/server/user-data/types';
 
 export class MeRequestError extends Error {
@@ -39,6 +39,12 @@ export const meApi = {
   recordPlay: (track: Track) => send<{ ok: true }>('POST', 'recent', { track }),
   /** One entry, or every entry without `id`. */
   removeRecentPlays: (id?: string) => call<{ ok: true }>('recent', { method: 'DELETE', query: id ? { id } : undefined }),
+  insights: (options?: { year?: number; range?: InsightsRange }) => {
+    const query: Record<string, string> = {};
+    if (options?.year) query.year = String(options.year);
+    if (options?.range) query.range = options.range;
+    return call<ListeningInsights>('insights', { query: Object.keys(query).length ? query : undefined });
+  },
   player: () => call<PlayerSnapshot>('player'),
   saveQueue: (queue: Track[], currentId?: string) => send<{ ok: true }>('PUT', 'player', { queue, currentId }),
   savePosition: (position: { id: string; t: number }) => send<{ ok: true }>('PUT', 'player', { position }),

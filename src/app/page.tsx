@@ -8,6 +8,7 @@ import { ArtistView } from '@/components/artist/ArtistView';
 import { ChartsView } from '@/components/charts/ChartsView';
 import { CommentsView } from '@/components/comments/CommentsView';
 import { DownloadsView } from '@/components/downloads/DownloadsView';
+import { InsightsView } from '@/components/insights/InsightsView';
 import { MvDiscoverView } from '@/components/mv/MvDiscoverView';
 import { MvView } from '@/components/mv/MvView';
 import { LocalView } from '@/components/library/LocalView';
@@ -37,6 +38,7 @@ function View({ route }: { route: Route }) {
     case 'daily-songs': return <DailySongs />;
     case 'liked': return <LikedView />;
     case 'recent': return <RecentView />;
+    case 'insights': return <InsightsView />;
     case 'local': return <LocalView />;
     case 'downloads': return <DownloadsView />;
     case 'settings': return <SettingsView />;

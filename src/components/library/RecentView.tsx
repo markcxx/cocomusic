@@ -74,7 +74,7 @@ export function RecentView() {
         title="清空最近播放"
         tone="danger"
         confirmLabel="清空"
-        message="将删除本机上的全部播放记录，歌曲本身不受影响。"
+        message="将删除本机上的全部播放记录与听歌印记，歌曲本身不受影响。"
         onConfirm={() => recentPlays.clear()}
       />
     </Page>

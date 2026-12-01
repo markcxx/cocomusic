@@ -16,20 +16,39 @@ export function listRecentPlays(db: DatabaseSync): RecentPlay[] {
     });
 }
 
-/** A song started playing: move it to the top, count the play, keep the newest entries only. */
+/** A song started playing: move it to the top, count the play, log the event, keep recent list bounded. */
 export function recordPlay(db: DatabaseSync, track: Track, playedAt = Date.now()) {
+  const source = track.localId ? 'local' : (track.source ?? 'netease');
   transaction(db, () => {
     db.prepare(`INSERT INTO recent_plays (track_id, track, played_at, count) VALUES (?, ?, ?, 1)
       ON CONFLICT (track_id) DO UPDATE SET track = excluded.track, played_at = excluded.played_at, count = count + 1`)
       .run(track.id, JSON.stringify(track), playedAt);
     db.prepare('DELETE FROM recent_plays WHERE track_id NOT IN (SELECT track_id FROM recent_plays ORDER BY played_at DESC, rowid DESC LIMIT ?)').run(RECENT_PLAYS_LIMIT);
+    db.prepare(`INSERT INTO play_events (track_id, source, title, artist, album, duration, cover, played_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(
+        track.id,
+        source,
+        track.title,
+        track.artist,
+        track.album ?? null,
+        Math.max(0, Math.round(track.duration ?? 0)),
+        track.cover ?? null,
+        playedAt,
+      );
   });
 }
 
 /** One entry, or all of them without `trackId`. */
 export function removeRecentPlays(db: DatabaseSync, trackId?: string) {
-  if (trackId) db.prepare('DELETE FROM recent_plays WHERE track_id = ?').run(trackId);
-  else db.exec('DELETE FROM recent_plays');
+  if (trackId) {
+    db.prepare('DELETE FROM recent_plays WHERE track_id = ?').run(trackId);
+    return;
+  }
+  transaction(db, () => {
+    db.exec('DELETE FROM recent_plays');
+    db.exec('DELETE FROM play_events');
+  });
 }
 
 /* ───────── Play queue ───────── */
