@@ -1,0 +1,669 @@
+.grid12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding-bottom: var(--space-8);
+}
+
+.span12 { grid-column: span 12; }
+.span6 { grid-column: span 6; }
+
+@media (max-width: 1060px) {
+  .span6 { grid-column: span 12; }
+}
+
+/* ───────── Platform Year Bar ───────── */
+
+.yearBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.yearLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.platformTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.platformTag i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.yearPills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.yearPill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 13px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-body);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.yearPill:hover {
+  color: var(--text-strong);
+  border-color: rgba(var(--ink-rgb), 0.16);
+}
+
+.yearPillActive {
+  border-color: transparent;
+  color: #fff;
+}
+
+.yearPillActive:hover {
+  color: #fff;
+}
+
+.yearPillBg {
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius-pill);
+  z-index: 0;
+}
+
+.yearPillLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.yearPlaceholder {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.yearRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.levelBadge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(232, 67, 67, 0.1);
+  color: #e84343;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(html[data-theme='dark']) .levelBadge {
+  color: #f87171;
+}
+
+.scopeSwitch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--ink-rgb), 0.055);
+}
+
+.scopeBtn {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.scopeBtnActive {
+  background: var(--card);
+  color: var(--text-strong);
+  box-shadow: 0 1px 3px rgba(var(--ink-rgb), 0.08);
+}
+
+.refreshBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-body);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  color: var(--text-strong);
+  border-color: rgba(var(--ink-rgb), 0.16);
+}
+
+.refreshBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.spinning {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to { rotate: 360deg; }
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 80px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.emptyState strong {
+  font-size: var(--fs-xl);
+  font-weight: 500;
+  color: var(--text-strong);
+}
+
+.emptyState span {
+  font-size: var(--fs-sm);
+}
+
+/* ───────── Borderless Odometer KPI Band ───────── */
+
+.kpiBand {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 8px 0 16px;
+  border-bottom: 1px solid var(--glass-edge);
+}
+
+@media (max-width: 960px) {
+  .kpiBand {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+}
+
+.kpiItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 18px;
+  border-right: 1px solid var(--glass-edge);
+  min-width: 0;
+}
+
+.kpiItem:first-child {
+  padding-left: 2px;
+}
+
+.kpiItem:last-child {
+  border-right: 0;
+}
+
+.kpiLabel {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.kpiValue {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiValue small {
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kpiSong {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-strong);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kpiSub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ───────── QQ Highlights Row ───────── */
+
+.highlightsRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.highlightCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.highlightCard strong {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.highlightCard span {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ───────── Chart Panels ───────── */
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+
+.panel:hover {
+  border-color: rgba(var(--ink-rgb), 0.14);
+}
+
+.panel::before,
+.highlightCard::before {
+  content: '';
+  position: absolute;
+  top: -28px;
+  right: calc(100% - var(--mx, 80%));
+  transform: translateX(35%);
+  z-index: 0;
+  width: 58%;
+  height: 60px;
+  border-radius: 999px;
+  filter: blur(26px);
+  opacity: 0.62;
+  pointer-events: none;
+  transition: right 360ms ease-out;
+}
+
+:global(html[data-theme='dark']) .panel::before,
+:global(html[data-theme='dark']) .highlightCard::before {
+  opacity: 0.32;
+}
+
+.glowNetease::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(248, 113, 113, 0.44) 35%, rgba(251, 146, 60, 0.46) 100%);
+}
+
+.glowQq::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.44) 35%, rgba(250, 204, 21, 0.42) 100%);
+}
+
+.panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panelTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.iconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(var(--ink-rgb), 0.055);
+  color: var(--text-strong);
+}
+
+.panelTitleGroup h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.panelTitleGroup p {
+  margin: 1px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.panelTag {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--ink-rgb), 0.045);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.neteaseSummary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.neteaseSummary p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--text-body);
+}
+
+.neteaseSummary strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.summaryNote {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lifetimeDivider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.lifetimeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lifetimeHead h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.lifetimeNote {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lifetimeStats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.lifetimeStats strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.qqQuickStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-edge);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.qqQuickStats strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────── Open Playable QQ Top Tracks List ───────── */
+
+.topTracksSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.topTracksHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topTracksTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-strong);
+}
+
+.topTracksTitle svg {
+  color: #22c55e;
+}
+
+.topTracksTitle h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.topTracksTitle span {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.topTracksGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 20px;
+}
+
+@media (max-width: 900px) {
+  .topTracksGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trackRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.trackBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-lg);
+  background: rgba(34, 197, 94, 0.065);
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+
+.trackRow:hover .trackBar {
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.trackBarNetease {
+  background: rgba(232, 67, 67, 0.065);
+}
+
+.trackRow:hover .trackBarNetease {
+  background: rgba(232, 67, 67, 0.14);
+}
+
+.trackRank,
+.trackCoverWrap,
+.trackMeta,
+.trackCount {
+  position: relative;
+  z-index: 1;
+}
+
+.trackRank {
+  width: 22px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trackRankTop {
+  color: #16a34a;
+}
+
+:global(html[data-theme='dark']) .trackRankTop {
+  color: #4ade80;
+}
+
+.trackRankNetease {
+  color: #dc2626;
+}
+
+:global(html[data-theme='dark']) .trackRankNetease {
+  color: #f87171;
+}
+
+.trackCoverWrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.trackPlayIcon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.trackRow:hover .trackPlayIcon {
+  opacity: 1;
+}
+
+.trackMeta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.trackMeta strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-strong);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trackMeta small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trackCount {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

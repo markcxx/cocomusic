@@ -411,7 +411,7 @@ export function AnnualReportModal({ open, onClose, report, years, onSelectYear }
                       <span className={styles.eyebrow}>FINALE · 收藏你的年度海报</span>
                       <h2 className={styles.slideHeading}>把 {report.year} 的声音存下来</h2>
                       <p className={styles.storyCopy}>
-                        所有统计均由本机 SQLite 跨平台播放记录本地生成，不上传云端。可切换海报质感并一键保存为 1080×1920 高清图片。
+                        所有统计均由本机跨平台听歌记录生成，仅保存在你的设备中。可切换海报质感并一键保存为 1080×1920 高清图片。
                       </p>
                       <div className={styles.themeRow}>
                         {POSTER_THEMES.map(t => (

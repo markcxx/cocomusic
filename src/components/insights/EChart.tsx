@@ -86,19 +86,32 @@ export function useChartPalette(): ChartPalette {
  * Responsive Apache ECharts canvas wrapper with automatic ResizeObserver
  * and smooth option transitions.
  */
-export function EChart({ option, height = 240, className }: {
+export function EChart({ option, height = 240, className, onClick }: {
   option: EChartsCoreOption;
   height?: number;
   className?: string;
+  onClick?: (params: { name?: string; dataIndex?: number }) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
+  const onClickRef = useRef(onClick);
+
+  useEffect(() => {
+    onClickRef.current = onClick;
+  }, [onClick]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const chart = echarts.init(host, undefined, { renderer: 'canvas' });
     instanceRef.current = chart;
+
+    chart.on('click', params => {
+      onClickRef.current?.({
+        name: typeof params.name === 'string' ? params.name : undefined,
+        dataIndex: typeof params.dataIndex === 'number' ? params.dataIndex : undefined,
+      });
+    });
 
     const observer = new ResizeObserver(() => {
       chart.resize();

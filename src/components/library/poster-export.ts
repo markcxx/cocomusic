@@ -292,7 +292,7 @@ export async function exportAnnualPosterPng(report: AnnualReport, theme: PosterT
   // Footer colophon
   ctx.fillStyle = p.muted;
   ctx.font = `500 22px ${sans}`;
-  ctx.fillText('本地跨平台听歌印记 · 仅由本机 SQLite 生成', 96, H - 88);
+  ctx.fillText('CoCo Music · 跨平台听歌印记', 96, H - 88);
 
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('海报导出失败');

@@ -1,4 +1,4 @@
-import type { CatalogSource } from '../music/types';
+import type { CatalogSource, CatalogTrack } from '../music/types';
 import type { Track } from '../../types/music';
 
 /** Shapes and limits of the data kept in coco.db, shared with the client. */
@@ -181,4 +181,46 @@ export interface ListeningInsights {
   report: AnnualReport;
   /** True during the year-end window (Dec 20 – Jan 10) when the annual report surfaces. */
   isYearEndSeason: boolean;
+}
+
+export type AnnualReportSource = 'netease' | 'qq';
+
+export interface PlatformAnnualYearItem {
+  year: number;
+  listenSeconds?: number;
+  listenCount?: number;
+}
+
+export interface PlatformPersonalRankingItem {
+  track: CatalogTrack;
+  /** Exact play count when exposed by the platform (> 0). */
+  playCount?: number;
+  /** Relative heat score (1..100) when raw playCount is hidden by privacy settings. */
+  score?: number;
+}
+
+export interface PlatformPersonalProfile {
+  listenSongs?: number;
+  accountDays?: number;
+  level?: number;
+  allTimeTracks?: PlatformPersonalRankingItem[];
+  weekTracks?: PlatformPersonalRankingItem[];
+}
+
+/** The platform's own account statistics, separate from the local playback log. */
+export interface PlatformAnnualReport {
+  source: AnnualReportSource;
+  years: number[];
+  /** All years returned by the platform, ordered oldest → newest for multi-year charts. */
+  yearlyHistory?: PlatformAnnualYearItem[];
+  /** Signed-in user's own personal listening stats & rankings (NetEase). */
+  personal?: PlatformPersonalProfile;
+  report: {
+    year: number;
+    listenSeconds?: number;
+    listenCount?: number;
+    activeHour?: number;
+    topTracks?: Array<{ track: CatalogTrack; listenCount: number }>;
+    highlights?: Array<{ title: string; subtitle?: string }>;
+  } | null;
 }
