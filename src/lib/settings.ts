@@ -33,6 +33,8 @@ export const supportsBackdropImage = (effect: WindowEffect) => effect === 'acryl
 export type LyricColorId = 'lavender' | 'sunset' | 'mint' | 'sky' | 'white' | 'gold';
 /** A preset id, or 'custom' for 设置 › 桌面歌词 › 自定义颜色 (desktopCustomColor). */
 export type DesktopColor = LyricColorId | 'custom';
+/** Desktop lyrics presentation: traditional floating text or a Dynamic-Island-inspired capsule. */
+export type DesktopLyricsStyle = 'classic' | 'island';
 /** Lyrics page layout: cover left + lyrics right, cover centred over two lines, or lyrics only. */
 export type LyricsLayout = 'standard' | 'centered' | 'lyrics';
 /**
@@ -137,6 +139,7 @@ export interface Settings {
   lyricsVisualizerCustomColor: string;
 
   /* 桌面歌词 */
+  desktopStyle: DesktopLyricsStyle;
   desktopFontSize: number;
   desktopColor: DesktopColor;
   /** Hex used when desktopColor is 'custom'. */
@@ -231,6 +234,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricsVisualizerColor: 'blue',
   lyricsVisualizerCustomColor: '#56a8ff',
 
+  desktopStyle: 'classic',
   desktopFontSize: 34,
   desktopColor: 'lavender',
   desktopCustomColor: '#c9b4ff',
@@ -310,7 +314,7 @@ const RULES: Record<keyof Settings, Rule> = {
   quality: oneOf('standard', 'higher', 'exhigh', 'lossless', 'hires'), fadeMs: num(0, 2000), playbackRate: num(0.5, 2), outputDevice: { type: 'string', max: 512 },
   resumeOnLaunch: bool, resumePosition: bool, skipOnError: bool, doubleClick: oneOf('replace', 'insert'),
   lyricsFontSize: num(14, 32), lyricsShowTranslation: bool, lyricsKaraoke: bool, lyricsBlurInactive: bool, lyricsAlign: oneOf('left', 'center'), lyricsBackground: oneOf('cover', 'fluid', 'plain'), lyricsOffset: num(-5, 5), lyricsSpinCover: bool,
-  desktopFontSize: num(20, 64), desktopColor: oneOf(...Object.keys(LYRIC_COLORS), 'custom'), desktopCustomColor: { type: 'hex' }, desktopShowTranslation: bool, desktopSecondLine: oneOf('translation', 'next', 'none'),
+  desktopStyle: oneOf('classic', 'island'), desktopFontSize: num(20, 64), desktopColor: oneOf(...Object.keys(LYRIC_COLORS), 'custom'), desktopCustomColor: { type: 'hex' }, desktopShowTranslation: bool, desktopSecondLine: oneOf('translation', 'next', 'none'),
   desktopKaraoke: bool, desktopStroke: bool, desktopAlign: oneOf('left', 'center', 'right'), desktopFontWeight: oneOf(500, 700, 900),
   miniShowLyrics: bool, miniSpinRecord: bool, miniEdgeDock: bool,
   appShortcuts: bool, seekStep: oneOf(0, 5, 10, 15, 30), rememberSearches: bool,

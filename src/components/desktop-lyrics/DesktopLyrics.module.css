@@ -229,3 +229,407 @@
 .align-right .secondary {
   text-align: right;
 }
+
+/* ───────── Dynamic Island Capsule Style (灵动胶囊形态) ───────── */
+
+.modeSwitch {
+  background: color-mix(in srgb, var(--to) 24%, rgba(255, 255, 255, 0.12));
+}
+
+.islandRoot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 18px 14px;
+  color: #fff;
+  user-select: none;
+}
+
+/* Strictly aligned with electron/main/desktop-lyrics-input.ts (top: 6px, centred 28px). */
+.islandLockDock {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+}
+
+.islandUnlockBtn {
+  background: rgba(14, 13, 24, 0.84);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 14px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+}
+
+.island {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  min-width: 300px;
+  max-width: min(560px, calc(100vw - 36px));
+  padding: 9px 15px 11px 11px;
+  border-radius: 32px;
+  background:
+    linear-gradient(180deg, rgba(24, 22, 36, 0.88) 0%, rgba(11, 10, 18, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 0.75px rgba(255, 255, 255, 0.09),
+    0 14px 32px rgba(0, 0, 0, 0.48),
+    0 4px 10px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(26px) saturate(1.55);
+  overflow: hidden;
+  cursor: grab;
+  transition: border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1), padding 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease;
+}
+
+.island:active {
+  cursor: grabbing;
+}
+
+.islandLocked {
+  margin-top: 16px;
+  cursor: default;
+}
+
+.islandExpanded {
+  min-width: min(468px, calc(100vw - 36px));
+  max-width: min(580px, calc(100vw - 36px));
+  padding: 11px 16px 10px 13px;
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 0.75px rgba(255, 255, 255, 0.12),
+    0 18px 40px rgba(0, 0, 0, 0.54),
+    0 6px 14px rgba(0, 0, 0, 0.36);
+}
+
+/* Cover-coloured ambient aurora glowing subtly inside the obsidian capsule */
+.islandGlow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 120% at 10% 50%, rgba(var(--island-tint, 180, 160, 255), 0.26) 0%, transparent 72%),
+    radial-gradient(ellipse 36% 110% at 92% 45%, color-mix(in srgb, var(--to) 16%, transparent) 0%, transparent 74%);
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+.islandMain {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.islandArtWrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.islandArtExpanded {
+  width: 40px;
+  height: 40px;
+}
+
+.islandVinyl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.18), rgba(14, 12, 22, 0.9) 70%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: islandSpin 9.5s linear infinite;
+  animation-play-state: paused;
+}
+
+.islandVinylSpin {
+  animation-play-state: running;
+}
+
+.islandVinylPaused {
+  transform: scale(0.92);
+  opacity: 0.86;
+}
+
+.islandCover {
+  width: 100%;
+  height: 100%;
+}
+
+.islandSpindle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #100e18;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+}
+
+@keyframes islandSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.islandText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.align-left .islandText {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.align-center .islandText {
+  align-items: center;
+  text-align: center;
+}
+
+.align-right .islandText {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.islandPrimaryWrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.islandPrimary {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(14px, calc(var(--size) * 0.54), 22px);
+  font-weight: var(--weight, 700);
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+}
+
+.islandBase {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.islandFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--from), var(--to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--to) 48%, transparent));
+  transition: clip-path 120ms linear;
+}
+
+.islandSubWrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.islandSub {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  font-weight: 450;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.islandRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.islandTime {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+}
+
+.islandTime small {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+/* 4-bar miniature audio spectrum */
+.islandWave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+  padding: 0 2px;
+}
+
+.islandWave i {
+  display: block;
+  width: 2.5px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, var(--from), var(--to));
+  opacity: 0.55;
+  transition: height 200ms ease, opacity 200ms ease;
+}
+
+.islandWaveLive i {
+  opacity: 0.95;
+  animation: islandBar 1.05s ease-in-out infinite;
+}
+
+.islandWaveLive i:nth-child(1) { animation-delay: 0ms; }
+.islandWaveLive i:nth-child(2) { animation-delay: 180ms; animation-duration: 0.88s; }
+.islandWaveLive i:nth-child(3) { animation-delay: 340ms; animation-duration: 1.12s; }
+.islandWaveLive i:nth-child(4) { animation-delay: 120ms; animation-duration: 0.94s; }
+
+@keyframes islandBar {
+  0%, 100% { height: 4px; }
+  45% { height: 13px; }
+  70% { height: 7px; }
+}
+
+/* Expanded control wing inside the capsule */
+.islandWing {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  cursor: default;
+}
+
+.islandWingInner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.islandSide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.islandSideEnd {
+  justify-content: flex-end;
+}
+
+.islandTransport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.islandTool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.islandTool:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.islandTool:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.islandTool:disabled {
+  opacity: 0.35;
+}
+
+.islandPlay {
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #171426;
+}
+
+.islandPlay:hover:not(:disabled) {
+  background: #fff;
+  color: #171426;
+}
+
+/* Bottom 2px glowing progress filament hugging the capsule bottom edge */
+.islandRail {
+  position: absolute;
+  right: 18px;
+  bottom: 0;
+  left: 18px;
+  z-index: 2;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.islandRailFill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--to) 65%, transparent), var(--from));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--to) 75%, transparent);
+  transition: width 160ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .islandVinyl,
+  .islandWaveLive i {
+    animation: none;
+  }
+
+  .islandFill,
+  .islandRailFill {
+    transition: none;
+  }
+}

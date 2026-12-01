@@ -18,10 +18,11 @@ type Media = {
  * shortcuts. Reads the live player through `value`; owns no state.
  */
 export function usePlayerIntegrations(value: PlayerState, position: number, { audioRef, mvMedia, mvSession }: Media) {
-  const { track, trial, playing } = value;
+  const { track, trial, playing, duration } = value;
   const { titleShowsTrack } = useSettings();
   // System media controls (keyboard media keys, OS now-playing panels).
   const controls = useLatest(value);
+  const latestPosition = useLatest(position);
   /** Shortcuts and system controls pause/resume whatever is playing: the MV while one is open. */
   const toggleActive = () => {
     const video = mvSession.current && mvMedia.current;
@@ -54,15 +55,18 @@ export function usePlayerIntegrations(value: PlayerState, position: number, { au
   useEffect(() => {
     document.title = titleShowsTrack && isPlayable(track) ? `${track.title} - ${track.artist} · CoCo Music` : 'CoCo Music';
   }, [titleShowsTrack, track]);
-  useEffect(() => { broadcastPlayer.publishClock(position, playing); }, [position, playing]);
+  useEffect(() => { broadcastPlayer.publishClock(position, playing, duration); }, [position, playing, duration]);
   useEffect(() => broadcastPlayer.onCommand(command => {
     if (command === 'toggle') toggleActive();
     else if (command === 'next') controls.current.next();
     else if (command === 'previous') controls.current.previous();
-    else if (command === 'sync') broadcastPlayer.publishTrack(controls.current.track, controls.current.trial, true);
+    else if (command === 'sync') {
+      broadcastPlayer.publishTrack(controls.current.track, controls.current.trial, true);
+      broadcastPlayer.publishClock(latestPosition.current, controls.current.playing, controls.current.duration, true);
+    }
     // toggleActive only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [controls]);
+  }), [controls, latestPosition]);
 
   // In-app shortcuts (设置 › 快捷键): Space play/pause; ⌘/Ctrl + ←/→ previous/next; ⌘/Ctrl + ↑/↓ volume.
   useEffect(() => {
