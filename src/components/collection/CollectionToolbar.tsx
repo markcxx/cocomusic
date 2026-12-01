@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpDown, ListChecks, Play } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SearchField } from '@/components/common/SearchField';
+import { ViewModeToggle, type CollectionViewMode } from '@/components/music/ViewModeToggle';
 import { StickyBar } from '@/components/scroll';
 import { Button, IconButton } from '@/components/ui';
 import { useSelection, type Selection } from '@/lib/selection';
@@ -24,7 +25,7 @@ export function useTrackFilter(tracks: Track[]) {
 }
 
 /** Sticky bar of a song list page: count, play all, 批量操作, in-list search. */
-export function CollectionToolbar({ title, total, filter, onFilter, visibleCount, selection, onPlayAll, sortLabel, onToggleSort }: {
+export function CollectionToolbar({ title, total, filter, onFilter, visibleCount, selection, onPlayAll, sortLabel, onToggleSort, viewMode, onViewModeChange }: {
   /** Compact title shown once the hero scrolls away. */
   title?: string;
   /** Songs in the collection (may exceed the rows loaded so far). */
@@ -37,8 +38,11 @@ export function CollectionToolbar({ title, total, filter, onFilter, visibleCount
   onPlayAll: () => void;
   sortLabel?: string;
   onToggleSort?: () => void;
+  viewMode?: CollectionViewMode;
+  onViewModeChange?: (mode: CollectionViewMode) => void;
 }) {
   const empty = !visibleCount;
+  const inCrate = viewMode === 'crate';
   return (
     <StickyBar compactTitle={title}>
       <div className={styles.toolbar}>
@@ -49,19 +53,30 @@ export function CollectionToolbar({ title, total, filter, onFilter, visibleCount
         <IconButton label="播放全部" onClick={onPlayAll} disabled={empty}>
           <Play size={16} strokeWidth={0} fill="currentColor" />
         </IconButton>
-        {onToggleSort && <Button variant="ghost" icon={<ArrowUpDown size={15} strokeWidth={1.5} />} title="切换歌单顺序" onClick={onToggleSort}>{sortLabel}</Button>}
-        <AnimatePresence initial={false} mode="wait">
-          {selection.active ? (
-            <motion.span key="selecting" className={styles.selectHint} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }}>
-              点击行勾选，Shift 连选
-            </motion.span>
-          ) : (
-            <motion.span key="idle" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }}>
-              <Button variant="ghost" icon={<ListChecks size={15} strokeWidth={1.5} />} onClick={selection.start} disabled={empty}>批量操作</Button>
-            </motion.span>
-          )}
-        </AnimatePresence>
+        {onToggleSort && !inCrate && <Button variant="ghost" icon={<ArrowUpDown size={15} strokeWidth={1.5} />} title="切换歌单顺序" onClick={onToggleSort}>{sortLabel}</Button>}
+        {!inCrate && (
+          <AnimatePresence initial={false} mode="wait">
+            {selection.active ? (
+              <motion.span key="selecting" className={styles.selectHint} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }}>
+                点击行勾选，Shift 连选
+              </motion.span>
+            ) : (
+              <motion.span key="idle" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }}>
+                <Button variant="ghost" icon={<ListChecks size={15} strokeWidth={1.5} />} onClick={selection.start} disabled={empty}>批量操作</Button>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        )}
         <SearchField value={filter} onChange={onFilter} placeholder="在列表中搜索" label="筛选歌曲" className={styles.filter} />
+        {viewMode && onViewModeChange && (
+          <ViewModeToggle
+            value={viewMode}
+            onChange={next => {
+              if (next === 'crate' && selection.active) selection.exit();
+              onViewModeChange(next);
+            }}
+          />
+        )}
       </div>
     </StickyBar>
   );

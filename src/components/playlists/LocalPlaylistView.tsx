@@ -9,6 +9,8 @@ import { downloads } from '@/components/downloads/download-store';
 import { useNavigation } from '@/components/layout/navigation';
 import { SelectionBar } from '@/components/music/SelectionBar';
 import { SongTable } from '@/components/music/SongTable';
+import { type CollectionViewMode } from '@/components/music/ViewModeToggle';
+import { VinylCrateView } from '@/components/music/VinylCrateView';
 import { usePlayer } from '@/components/player/player-store';
 import { Page } from '@/components/scroll';
 import { Button, toast } from '@/components/ui';
@@ -40,6 +42,7 @@ export function LocalPlaylistView({ id, title }: { id: string; title?: string })
   const entry = useLocalPlaylist(id);
   const playlist = entry?.playlist;
   const [reverse, setReverse] = useState(false);
+  const [viewMode, setViewMode] = useState<CollectionViewMode>('list');
   const original = playlist?.tracks ?? NO_TRACKS;
   const tracks = useMemo(() => reverse ? [...original].reverse() : original, [original, reverse]);
   const { filter, setFilter, filtering, visible, selection, selectedTracks } = useTrackFilter(tracks);
@@ -111,16 +114,27 @@ export function LocalPlaylistView({ id, title }: { id: string; title?: string })
         sortLabel={reverse ? '倒序' : '正序'}
         onToggleSort={() => setReverse(value => !value)}
         onPlayAll={() => play()}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
       />
-      <SongTable
-        tracks={visible}
-        loading={!playlist}
-        showSource
-        selection={selection}
-        playlist={ref}
-        onPlayTrack={(track, mode) => (mode === 'list' ? player.playFromList(track, filtering ? visible : tracks) : play(track))}
-        emptyText={filtering ? '没有匹配的歌曲' : '歌单还是空的：在歌曲的「更多」菜单里选「添加到歌单」，或在播放列表里保存当前队列'}
-      />
+      {viewMode === 'crate' ? (
+        <VinylCrateView
+          tracks={visible}
+          loading={!playlist}
+          onPlayTrack={(track, mode) => (mode === 'list' ? player.playFromList(track, filtering ? visible : tracks) : play(track))}
+          emptyText={filtering ? '没有匹配的唱片' : '歌单还是空的：在歌曲的「更多」菜单里选「添加到歌单」，或在播放列表里保存当前队列'}
+        />
+      ) : (
+        <SongTable
+          tracks={visible}
+          loading={!playlist}
+          showSource
+          selection={selection}
+          playlist={ref}
+          onPlayTrack={(track, mode) => (mode === 'list' ? player.playFromList(track, filtering ? visible : tracks) : play(track))}
+          emptyText={filtering ? '没有匹配的歌曲' : '歌单还是空的：在歌曲的「更多」菜单里选「添加到歌单」，或在播放列表里保存当前队列'}
+        />
+      )}
       <SelectionBar
         selection={selection}
         selectedTracks={selectedTracks}

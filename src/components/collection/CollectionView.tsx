@@ -5,6 +5,8 @@ import { ErrorState } from '@/components/common/AsyncState';
 import { useNavigation } from '@/components/layout/navigation';
 import { SelectionBar } from '@/components/music/SelectionBar';
 import { SongTable } from '@/components/music/SongTable';
+import { type CollectionViewMode } from '@/components/music/ViewModeToggle';
+import { VinylCrateView } from '@/components/music/VinylCrateView';
 import { usePlayer } from '@/components/player/player-store';
 import { Page } from '@/components/scroll';
 import { ListFooter, toast } from '@/components/ui';
@@ -33,6 +35,7 @@ export function CollectionView({ kind, id, source, title, revision = 0 }: Collec
   const { navigate } = useNavigation();
   const [info, setInfo] = useState<CollectionInfo>();
   const [reverse, setReverse] = useState(false);
+  const [viewMode, setViewMode] = useState<CollectionViewMode>('list');
   const selectedSource = useSettings().catalogSource;
   const newestFirst = (source ?? selectedSource) === 'kugou-lite' && !/^\d+$/.test(id);
   const ref = useMemo<CollectionRef>(() => ({ kind, id, source, reverse }), [kind, id, source, reverse]);
@@ -122,8 +125,17 @@ export function CollectionView({ kind, id, source, title, revision = 0 }: Collec
         sortLabel={newestFirst ? (reverse ? '最早在前' : '最新在前') : (reverse ? '倒序' : '正序')}
         onToggleSort={kind === 'playlist' ? () => { selection.exit(); setReverse(value => !value); } : undefined}
         onPlayAll={() => playCollection(undefined, 'play')}
+        viewMode={kind === 'playlist' ? viewMode : undefined}
+        onViewModeChange={kind === 'playlist' ? setViewMode : undefined}
       />
-      {failed ? <ErrorState message={list.error} onRetry={list.retry} /> : (
+      {failed ? <ErrorState message={list.error} onRetry={list.retry} /> : kind === 'playlist' && viewMode === 'crate' ? (
+        <VinylCrateView
+          tracks={visible}
+          loading={list.loading}
+          onPlayTrack={playCollection}
+          emptyText={filtering ? '没有匹配的唱片' : '暂无公开歌曲'}
+        />
+      ) : (
         <SongTable
           tracks={visible}
           loading={list.loading}

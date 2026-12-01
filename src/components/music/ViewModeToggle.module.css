@@ -1,0 +1,62 @@
+.toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  flex-shrink: 0;
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 180ms ease;
+  white-space: nowrap;
+}
+
+.option:hover {
+  color: var(--text-strong);
+}
+
+.optionActive {
+  color: var(--text-strong);
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--field-focus);
+  box-shadow: 0 1px 4px rgba(var(--ink-rgb), 0.12), inset 0 0 0 1px var(--glass-edge);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.spinIcon {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.option:hover .spinIcon {
+  transform: rotate(90deg);
+}

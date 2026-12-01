@@ -4,6 +4,9 @@ import { FileAudio, FolderOpen, FolderPlus, HardDrive, Play, RefreshCw, X } from
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorState } from '@/components/common/AsyncState';
 import { SearchField } from '@/components/common/SearchField';
+import { ViewModeToggle, type CollectionViewMode } from '@/components/music/ViewModeToggle';
+import { VinylCrateView } from '@/components/music/VinylCrateView';
+import { extractFormatBadge } from '@/components/music/vinyl-crate';
 import { usePlayer } from '@/components/player/player-store';
 import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
 import { Button, IconButton, Spinner, toast } from '@/components/ui';
@@ -25,6 +28,7 @@ export function LocalView() {
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [viewMode, setViewMode] = useState<CollectionViewMode>('list');
 
   const load = useCallback(() => {
     localApi.library().then(next => { setData(next); setError(''); }).catch(cause => setError(cause instanceof Error ? cause.message : '加载失败'));
@@ -62,8 +66,17 @@ export function LocalView() {
   const rescanAll = async () => { for (const folder of data?.folders ?? []) await scan(folder); };
 
   const tracks = useMemo(() => (data?.tracks ?? []).map(item => ({ item, track: localToTrack(item) })), [data]);
+  const formatByTrackId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const { item, track } of tracks) {
+      const badge = extractFormatBadge(item.path);
+      if (badge) map.set(track.id, badge);
+    }
+    return map;
+  }, [tracks]);
   const needle = filter.trim().toLowerCase();
   const visible = needle ? tracks.filter(({ track }) => `${track.title} ${track.artist} ${track.album ?? ''}`.toLowerCase().includes(needle)) : tracks;
+  const visibleTracks = useMemo(() => visible.map(row => row.track), [visible]);
 
   if (error && !data) return <Page><ErrorState message={error} onRetry={load} /></Page>;
 
@@ -109,6 +122,7 @@ export function LocalView() {
           <div className={styles.toolbar}>
             <span className={styles.count}>歌曲 <small>{data.tracks.length}</small>{needle && <small className={styles.matches}>匹配 {visible.length} 首</small>}</span>
             <SearchField value={filter} onChange={setFilter} placeholder="搜索本地音乐" label="筛选本地音乐" className={styles.filter} />
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
           </div>
         </StickyBar>
       )}
@@ -127,6 +141,13 @@ export function LocalView() {
             </div>
           )}
         </div>
+      ) : viewMode === 'crate' ? (
+        <VinylCrateView
+          tracks={visibleTracks}
+          loading={!data}
+          formatByTrackId={formatByTrackId}
+          emptyText="没有匹配的本地唱片"
+        />
       ) : (
         <TrackList
           emptyText={data ? '没有匹配的歌曲' : <Spinner size={20} />}
