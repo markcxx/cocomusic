@@ -17,6 +17,7 @@ import styles from './Visualizer.module.css';
 const BANDS: Record<VisualizerTemplate, { normal: number; fine: number }> = {
   off: { normal: 0, fine: 0 },
   roaming: { normal: 0, fine: 0 },
+  backdrop: { normal: 0, fine: 0 },
   lines: { normal: 110, fine: 170 },
   glow: { normal: 40, fine: 64 },
   mirror: { normal: 56, fine: 88 },

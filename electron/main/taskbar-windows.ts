@@ -1,17 +1,44 @@
 import path from 'node:path';
-import { app, nativeImage, net, type BrowserWindow } from 'electron';
+import { app, nativeImage, net, powerMonitor, type BrowserWindow } from 'electron';
 import { appIcon } from './branding';
+import { taskbarButtons } from './taskbar-buttons';
 import { thumbnailArtwork } from './taskbar-thumbnail';
 
 const THUMBNAIL = 0x0323; // WM_DWMSENDICONICTHUMBNAIL
+
+function loadKoffi(): typeof import('koffi') {
+  // Kept outside app.asar; loaded only on Windows.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require(app.isPackaged ? path.join(process.resourcesPath, 'native', 'koffi') : 'koffi');
+}
+
+export function setupTaskbarButtons(window: BrowserWindow, apply: () => boolean) {
+  if (process.platform !== 'win32') return undefined;
+  let buttonCreated = 0;
+  let restore: (() => void) | undefined;
+  try {
+    const ffi = loadKoffi();
+    const user = ffi.load('user32.dll');
+    const register = user.func('uint32_t __stdcall RegisterWindowMessageW(str16 name)');
+    const post = user.func('int __stdcall PostMessageW(void *window, uint32_t message, uintptr_t wparam, intptr_t lparam)');
+    buttonCreated = register('TaskbarButtonCreated');
+    const taskbarCreated = register('TaskbarCreated');
+    const hwnd = ffi.decode(window.getNativeWindowHandle(), 'void *');
+    if (taskbarCreated) restore = () => { post(hwnd, taskbarCreated, 0, 0); };
+  } catch (error) {
+    console.warn('[taskbar] Native toolbar recovery unavailable', error);
+  }
+  const buttons = taskbarButtons(powerMonitor, apply, restore);
+  if (buttonCreated) window.hookWindowMessage(buttonCreated, buttons.onReady);
+  window.once('closed', buttons.dispose);
+  return buttons;
+}
 
 /** Custom DWM bitmaps work even when the main window is minimized or on another page. */
 export function setupTaskbarArtwork(window: BrowserWindow, origin: string) {
   if (process.platform !== 'win32') return undefined;
   try {
-    // Kept outside app.asar; no native code is loaded on macOS/Linux.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const ffi: typeof import('koffi') = require(app.isPackaged ? path.join(process.resourcesPath, 'native', 'koffi') : 'koffi');
+    const ffi = loadKoffi();
     const dwm = ffi.load('dwmapi.dll');
     const gdi = ffi.load('gdi32.dll');
     const attribute = dwm.func('int32_t __stdcall DwmSetWindowAttribute(void *hwnd, uint32_t attribute, const void *value, uint32_t size)');

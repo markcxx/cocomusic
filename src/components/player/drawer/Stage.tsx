@@ -44,6 +44,7 @@ export function Stage({ progress, flowActive = false, hideArt = false, onOpenFlo
   const opacity = useTransform(progress, [0, 0.8], [1, 0]);
   const scale = useTransform(progress, [0, 1], [1, 0.94]);
   const { template } = useVisualizer();
+  const isBackdrop = prefs.lyricsVisualizer === 'backdrop';
   const ringTemplate = isRingTemplate(template);
   if (prefs.lyricsVisualizer === 'roaming') return (
     <motion.div className={styles.roamingStage} style={{ opacity, scale }}>
@@ -51,19 +52,30 @@ export function Stage({ progress, flowActive = false, hideArt = false, onOpenFlo
     </motion.div>
   );
   return (
-    <motion.div className={cn(styles.stage, layout === 'centered' && styles.stageCentered, layout === 'lyrics' && styles.stageLyrics)} style={{ opacity, scale }}>
+    <motion.div className={cn(styles.stage, isBackdrop && styles.stageBackdrop, layout === 'centered' && styles.stageCentered, layout === 'lyrics' && styles.stageLyrics)} style={{ opacity, scale }}>
       <AnimatePresence mode="popLayout" initial={false}>
       {layout !== 'lyrics' && (
       <motion.div
         key="art"
         layout={ringTemplate ? 'position' : true}
-        className={styles.art}
+        className={cn(styles.art, isBackdrop && styles.artBackdrop)}
         initial={{ scale: 0.85, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.8, opacity: 0, transition: { duration: 0.28 } }}
         transition={{ ...LAYOUT_SPRING, delay: 0.05, layout: LAYOUT_SPRING }}
       >
-        {/* 封面流 grows out of (and returns into) this artwork; click it to open. */}
+        {isBackdrop ? (
+          layout === 'standard' ? (
+            <button
+              type="button"
+              className={styles.backdropHotspot}
+              onClick={onOpenFlow}
+              aria-label="点击进入流动切歌"
+              data-tooltip={onOpenFlow ? '点击进入流动切歌' : undefined}
+            />
+          ) : null
+        ) : (
+        /* 封面流 grows out of (and returns into) this artwork; click it to open. */
         <div
           className={cn(styles.flowOrigin, (flowActive || hideArt) && styles.flowOriginHidden)}
           data-flow-active={flowActive || undefined}
@@ -93,9 +105,10 @@ export function Stage({ progress, flowActive = false, hideArt = false, onOpenFlo
           />
         )}
         </div>
-        {layout === 'standard' && <MirrorVisualizer />}
+        )}
+        {layout === 'standard' && !isBackdrop && <MirrorVisualizer />}
         {layout === 'centered' && (
-          <motion.div layout="position" {...fadeBlock} className={styles.centeredMeta}>
+          <motion.div layout="position" {...fadeBlock} className={cn(styles.centeredMeta, isBackdrop && styles.centeredMetaBackdrop)}>
             <strong>{track.title}</strong>
             <small>{track.artist}{trial ? <span className={styles.trialTag}>试听</span> : null}</small>
           </motion.div>

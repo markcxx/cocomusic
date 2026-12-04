@@ -5,6 +5,7 @@ import { AudioLines, Check, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { parseHex, rgbTriplet } from '@/lib/color';
+import { resolveCoverUrl } from '@/lib/cover-quality';
 import { needsSamples, settings, useSettings, type LyricsLayout, type VinylEffect, type VisualizerTemplate } from '@/lib/settings';
 import { usePlayer } from '../player-store';
 import { useCoverTint } from './cover-tint';
@@ -23,6 +24,7 @@ export const TEMPLATES: Array<{ value: VisualizerTemplate; label: string }> = [
   { value: 'ripple', label: '迷幻水波' },
   { value: 'scale', label: '动感音阶' },
   { value: 'roaming', label: '星河漫游' },
+  { value: 'backdrop', label: '沉浸封面' },
 ];
 
 const LAYOUTS: Array<{ value: LyricsLayout; label: string }> = [
@@ -86,6 +88,7 @@ export function VisualizerPicker() {
   const { track, reloadStream } = usePlayer();
   // Cached per cover: the lyrics page behind this card already sampled it.
   const tint = useCoverTint(track.cover, track.coverSeed);
+  const coverSrc = resolveCoverUrl(track.cover, 'standard', 160);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -132,7 +135,7 @@ export function VisualizerPicker() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.025 * index }}
       >
-        <span className={styles.thumb} aria-hidden>{value !== 'off' && palette && <TemplateArt template={value} palette={palette} cover={tint} />}</span>
+        <span className={styles.thumb} aria-hidden>{value !== 'off' && palette && <TemplateArt template={value} palette={palette} cover={tint} coverSrc={coverSrc} />}</span>
         <span className={styles.tileLabel}>{label}</span>
         {selected && (
           <motion.span layoutId="visualizer-check" className={styles.check} transition={{ type: 'spring', stiffness: 520, damping: 36 }}>

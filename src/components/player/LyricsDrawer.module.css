@@ -58,6 +58,87 @@
   border-radius: 0;
 }
 
+/* ───────── 沉浸封面 (Full-bleed feathered cover backdrop) ───────── */
+
+.drawerImmersive {
+  background: color-mix(in srgb, rgb(var(--immersive-tint, 48, 36, 54)) 14%, #0d0b10);
+  transition: background-color 520ms ease;
+}
+
+.immersiveBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 85% at 76% 52%, rgba(var(--immersive-tint, 48, 36, 54), 0.14) 0%, transparent 72%),
+    color-mix(in srgb, rgb(var(--immersive-tint, 48, 36, 54)) 12%, #0d0b10);
+}
+
+.immersiveArtFrame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(64%, 860px);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.74) 66%,
+    rgba(0, 0, 0, 0.24) 85%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.74) 66%,
+    rgba(0, 0, 0, 0.24) 85%,
+    transparent 100%
+  );
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease, filter 360ms ease;
+}
+
+.immersiveBackdropFull .immersiveArtFrame {
+  width: 100%;
+  -webkit-mask-image: none;
+  mask-image: none;
+  opacity: 0.54;
+}
+
+.immersiveBackdropDimmed .immersiveArtFrame {
+  opacity: 0.26;
+  filter: blur(18px);
+}
+
+.immersiveArt {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.immersiveArt img {
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Soft top/bottom scrims keep window controls & bottom player bar crisp over bright covers. */
+.immersiveVignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 8, 14, 0.42) 0%, transparent 16%, transparent 74%, rgba(10, 8, 14, 0.84) 94%, rgba(10, 8, 14, 0.94) 100%);
+  pointer-events: none;
+}
+
+.immersiveBackdropFull .immersiveVignette {
+  background:
+    radial-gradient(ellipse 72% 68% at 50% 48%, rgba(10, 8, 14, 0.26) 0%, rgba(10, 8, 14, 0.72) 100%),
+    linear-gradient(180deg, rgba(10, 8, 14, 0.46) 0%, transparent 18%, transparent 74%, rgba(10, 8, 14, 0.9) 100%);
+}
+
 /* ───────── Top bar: close, compact track (once scrolled), jump link ───────── */
 
 .topBar {

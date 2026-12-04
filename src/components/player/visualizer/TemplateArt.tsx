@@ -49,7 +49,7 @@ const hash = (i: number) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5
 
 const polar = (cx: number, cy: number, angle: number, r: number): P => ({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
 
-type Art = { id: string; palette: Palette; cover: string };
+type Art = { id: string; palette: Palette; cover: string; coverSrc?: string };
 
 /** Dark lyrics-page backdrop lit by the effect's colour, plus the defs every frame uses. */
 function Frame({ id, palette, cover, children, sky }: Art & { children: ReactNode; sky?: boolean }) {
@@ -316,6 +316,102 @@ function Roaming(art: Art) {
   );
 }
 
+function Backdrop(art: Art) {
+  const { id, cover, coverSrc } = art;
+  const featherMask = 'linear-gradient(90deg, #000 0%, #000 46%, rgba(0, 0, 0, 0.56) 72%, rgba(0, 0, 0, 0.14) 90%, transparent 100%)';
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', background: '#0d0b10', overflow: 'hidden' }} aria-hidden>
+      {/* Fallback scenic gradient & silhouette underneath the real cover */}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, display: 'block' }}>
+        <defs>
+          <radialGradient id={`${id}-ambient`} cx="0.68" cy="0.48" r="0.65">
+            <stop offset="0" stopColor={`rgb(${cover})`} stopOpacity="0.18" />
+            <stop offset="1" stopColor={`rgb(${cover})`} stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`${id}-scene`} x1="0" y1="0" x2="0.85" y2="1">
+            <stop offset="0" stopColor={`rgb(${cover})`} stopOpacity="0.95" />
+            <stop offset="0.6" stopColor={`rgb(${cover})`} stopOpacity="0.55" />
+            <stop offset="1" stopColor="#131018" stopOpacity="0.96" />
+          </linearGradient>
+          <linearGradient id={`${id}-feather`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="1" />
+            <stop offset="0.46" stopColor="#fff" stopOpacity="0.98" />
+            <stop offset="0.72" stopColor="#fff" stopOpacity="0.52" />
+            <stop offset="0.9" stopColor="#fff" stopOpacity="0.14" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <mask id={`${id}-mask`}>
+            <rect x="0" y="0" width="106" height="86" fill={`url(#${id}-feather)`} />
+          </mask>
+        </defs>
+        <rect width={W} height={H} fill="#0d0b10" />
+        <rect width={W} height={H} fill={`url(#${id}-ambient)`} />
+        <g mask={`url(#${id}-mask)`}>
+          <rect x="0" y="0" width="106" height="86" fill={`url(#${id}-scene)`} />
+          <path d="M0,66 Q26,48 54,60 T106,54 L106,86 L0,86 Z" fill="#0d0b14" opacity={0.42} />
+          <path d="M0,74 Q34,58 68,72 T106,68 L106,86 L0,86 Z" fill="#09070e" opacity={0.58} />
+          <circle cx="24" cy="24" r="6.5" fill="#fff" opacity={0.34} />
+        </g>
+      </svg>
+
+      {/* Real current album artwork feathered horizontally into the dark lyric stage (no-referrer safe). */}
+      {coverSrc && (
+        <img
+          src={coverSrc}
+          alt=""
+          draggable={false}
+          referrerPolicy="no-referrer"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '66%',
+            height: '86%',
+            objectFit: 'cover',
+            objectPosition: 'center',
+            WebkitMaskImage: featherMask,
+            maskImage: featherMask,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+
+      {/* Foreground scrim, right-side song title + lyrics, and bottom dark player bar */}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, display: 'block', pointerEvents: 'none' }}>
+        <defs>
+          <linearGradient id={`${id}-scrim`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#09080d" stopOpacity="0.34" />
+            <stop offset="0.22" stopColor="#09080d" stopOpacity="0" />
+            <stop offset="0.72" stopColor="#09080d" stopOpacity="0" />
+            <stop offset="0.9" stopColor="#09080d" stopOpacity="0.88" />
+            <stop offset="1" stopColor="#09080d" stopOpacity="0.96" />
+          </linearGradient>
+        </defs>
+        <rect width={W} height={H} fill={`url(#${id}-scrim)`} />
+
+        {/* Right column: title, meta, and clean left-aligned lyrics */}
+        <rect x="86" y="18" width="34" height="4.2" rx="2.1" fill="#fff" opacity={0.94} />
+        <rect x="86" y="25.5" width="46" height="2.2" rx="1.1" fill="#fff" opacity={0.44} />
+        <rect x="86" y="30.5" width="28" height="2" rx="1" fill="#fff" opacity={0.28} />
+
+        <rect x="86" y="45" width="44" height="2.4" rx="1.2" fill="#fff" opacity={0.26} />
+        <rect x="86" y="52.5" width="56" height="3.8" rx="1.9" fill="#fff" opacity={0.94} />
+        <rect x="86" y="61" width="38" height="2.4" rx="1.2" fill="#fff" opacity={0.26} />
+
+        {/* Bottom player bar with progress line and transport controls */}
+        <rect x="0" y="85" width={W} height="15" fill="#0b0910" opacity={0.78} />
+        <rect x="0" y="85" width={W} height="1.2" fill="#fff" opacity={0.14} />
+        <rect x="0" y="85" width="64" height="1.2" fill={`rgb(${cover})`} opacity={0.92} />
+        <rect x="10" y="90.5" width="20" height="2.2" rx="1.1" fill="#fff" opacity={0.7} />
+        <rect x="10" y="94.5" width="12" height="1.6" rx="0.8" fill="#fff" opacity={0.34} />
+        <circle cx="71" cy="92.8" r="1.4" fill="#fff" opacity={0.48} />
+        <circle cx="80" cy="92.8" r="3.2" fill="#fff" opacity={0.92} />
+        <circle cx="89" cy="92.8" r="1.4" fill="#fff" opacity={0.48} />
+      </svg>
+    </div>
+  );
+}
+
 const ART: Record<Exclude<VisualizerTemplate, 'off'>, (art: Art) => ReactNode> = {
   lines: Lines,
   glow: Glow,
@@ -325,15 +421,16 @@ const ART: Record<Exclude<VisualizerTemplate, 'off'>, (art: Art) => ReactNode> =
   ripple: Ripple,
   scale: Scale,
   roaming: Roaming,
+  backdrop: Backdrop,
 };
 
 /**
  * `palette` is the one the real effect would use (播放器模式配色); `cover` is
  * the song's tone as "r, g, b", for the artwork stand-in and backdrop light.
  */
-export function TemplateArt({ template, palette, cover }: { template: Exclude<VisualizerTemplate, 'off'>; palette: Palette; cover: string }) {
+export function TemplateArt({ template, palette, cover, coverSrc }: { template: Exclude<VisualizerTemplate, 'off'>; palette: Palette; cover: string; coverSrc?: string }) {
   // Gradient ids must be unique per instance and safe inside url(#…).
   const id = `art${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const Draw = ART[template];
-  return <Draw id={id} palette={palette} cover={cover} />;
+  return <Draw id={id} palette={palette} cover={cover} coverSrc={coverSrc} />;
 }

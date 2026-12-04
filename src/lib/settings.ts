@@ -42,8 +42,8 @@ export type LyricsLayout = 'standard' | 'centered' | 'lyrics';
  * cover: mirror; 'vinyl' = the classic record with no effect; around a round
  * spinning cover: melody / ripple / scale.
  */
-export type VisualizerTemplate = 'off' | 'lines' | 'glow' | 'mirror' | 'vinyl' | 'melody' | 'ripple' | 'scale' | 'roaming';
-export const VISUALIZER_TEMPLATES: readonly VisualizerTemplate[] = ['off', 'lines', 'glow', 'mirror', 'vinyl', 'melody', 'ripple', 'scale', 'roaming'];
+export type VisualizerTemplate = 'off' | 'lines' | 'glow' | 'mirror' | 'vinyl' | 'melody' | 'ripple' | 'scale' | 'roaming' | 'backdrop';
+export const VISUALIZER_TEMPLATES: readonly VisualizerTemplate[] = ['off', 'lines', 'glow', 'mirror', 'vinyl', 'melody', 'ripple', 'scale', 'roaming', 'backdrop'];
 /** Effects drawn around the artwork: it turns into a round, spinning cover for them. */
 export const isRingTemplate = (template: VisualizerTemplate) => template === 'melody' || template === 'ripple' || template === 'scale';
 /** Bottom strip that 经典唱片 can carry (the record itself has no effect). */
@@ -55,7 +55,7 @@ export function stripTemplate(template: VisualizerTemplate, vinylEffect: VinylEf
   return null;
 }
 /** Whether the current pick reads the audio (the stream must load in CORS mode for it). */
-export const needsSamples = (template: VisualizerTemplate, vinylEffect: VinylEffect) => template !== 'off' && (template !== 'vinyl' || vinylEffect !== 'none');
+export const needsSamples = (template: VisualizerTemplate, vinylEffect: VinylEffect) => template !== 'off' && template !== 'backdrop' && (template !== 'vinyl' || vinylEffect !== 'none');
 /** 'cover' = tinted from the artwork, 'aurora' = hue sweep across the spectrum. */
 export type VisualizerColor = 'blue' | 'cover' | 'white' | 'accent' | 'aurora' | 'custom';
 export type DoubleClickAction = 'replace' | 'insert';

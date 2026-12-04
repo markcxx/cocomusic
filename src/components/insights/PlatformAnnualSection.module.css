@@ -58,7 +58,7 @@
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-body);
+  color: var(--text);
   font-size: var(--fs-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -68,7 +68,7 @@
 
 .yearPill:hover {
   color: var(--text-strong);
-  border-color: rgba(var(--ink-rgb), 0.16);
+  border-color: var(--divider);
 }
 
 .yearPillActive {
@@ -113,7 +113,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-:global(html[data-theme='dark']) .levelBadge {
+:global(html[data-color-scheme='dark']) .levelBadge {
   color: #f87171;
 }
 
@@ -122,7 +122,7 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-pill);
-  background: rgba(var(--ink-rgb), 0.055);
+  background: var(--chip);
 }
 
 .scopeBtn {
@@ -152,7 +152,7 @@
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-pill);
   background: var(--card);
-  color: var(--text-body);
+  color: var(--text);
   font-size: var(--fs-xs);
   cursor: pointer;
   transition: color 150ms ease, border-color 150ms ease;
@@ -160,7 +160,7 @@
 
 .refreshBtn:hover:not(:disabled) {
   color: var(--text-strong);
-  border-color: rgba(var(--ink-rgb), 0.16);
+  border-color: var(--divider);
 }
 
 .refreshBtn:disabled {
@@ -322,7 +322,7 @@
 }
 
 .panel:hover {
-  border-color: rgba(var(--ink-rgb), 0.14);
+  border-color: var(--divider);
 }
 
 .panel::before,
@@ -342,8 +342,8 @@
   transition: right 360ms ease-out;
 }
 
-:global(html[data-theme='dark']) .panel::before,
-:global(html[data-theme='dark']) .highlightCard::before {
+:global(html[data-color-scheme='dark']) .panel::before,
+:global(html[data-color-scheme='dark']) .highlightCard::before {
   opacity: 0.32;
 }
 
@@ -380,7 +380,7 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(var(--ink-rgb), 0.055);
+  background: var(--chip);
   color: var(--text-strong);
 }
 
@@ -401,10 +401,10 @@
   flex-shrink: 0;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  background: rgba(var(--ink-rgb), 0.045);
+  background: var(--chip);
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--text-body);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -420,7 +420,7 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.85;
-  color: var(--text-body);
+  color: var(--text);
 }
 
 .neteaseSummary strong {
@@ -601,7 +601,7 @@
   color: #16a34a;
 }
 
-:global(html[data-theme='dark']) .trackRankTop {
+:global(html[data-color-scheme='dark']) .trackRankTop {
   color: #4ade80;
 }
 
@@ -609,7 +609,7 @@
   color: #dc2626;
 }
 
-:global(html[data-theme='dark']) .trackRankNetease {
+:global(html[data-color-scheme='dark']) .trackRankNetease {
   color: #f87171;
 }
 

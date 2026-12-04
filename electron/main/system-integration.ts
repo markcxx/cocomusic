@@ -8,7 +8,7 @@ import {
 } from './system-menu';
 import { createPanel, createStrip, destroyStrip, destroyTrayWindows, hidePanel, isPanel, isStrip, sendToPanel, sendToStrip, stripAlive, togglePanel } from './tray-windows';
 import { isMini, toggleMini } from './window';
-import { setupTaskbarArtwork } from './taskbar-windows';
+import { setupTaskbarArtwork, setupTaskbarButtons } from './taskbar-windows';
 import { setupTaskbarLyrics } from './taskbar-lyrics';
 
 /**
@@ -33,6 +33,7 @@ let origin = '';
 let preload = '';
 let hovering = false;
 let stripDisplayed = false;
+let thumbar: ReturnType<typeof setupTaskbarButtons>;
 let taskbarArtwork: ReturnType<typeof setupTaskbarArtwork>;
 let taskbarLyrics: ReturnType<typeof setupTaskbarLyrics>;
 const images = new Map<string, NativeImage>();
@@ -182,15 +183,19 @@ function renderDock() {
 
 /* ───────── Windows taskbar ───────── */
 
-function renderThumbar() {
-  if (!isWindows || !main || main.isDestroyed()) return;
-  taskbarArtwork?.update(state.hasTrack ? state.cover : '');
+function applyThumbarButtons(window: BrowserWindow) {
   const flags = state.hasTrack ? [] : ['disabled' as const];
-  main.setThumbarButtons([
+  return window.setThumbarButtons([
     { tooltip: '上一首', icon: asset('thumb-prev.png'), flags, click: () => runAction('previous') },
     { tooltip: state.playing ? '暂停' : '播放', icon: asset(state.playing ? 'thumb-pause.png' : 'thumb-play.png'), flags, click: () => runAction('toggle') },
     { tooltip: '下一首', icon: asset('thumb-next.png'), flags, click: () => runAction('next') },
   ]);
+}
+
+function renderThumbar() {
+  if (!isWindows || !main || main.isDestroyed()) return;
+  thumbar?.update();
+  taskbarArtwork?.update(state.hasTrack ? state.cover : '');
   // Hovering the taskbar button shows the song in the thumbnail title.
   main.setThumbnailToolTip(state.hasTrack ? `${state.title} - ${state.artist}` : 'CoCo Music');
 }
@@ -238,6 +243,7 @@ export function setupSystemIntegration(window: BrowserWindow, options: { origin:
   origin = options.origin;
   preload = options.preload;
   lyrics = options.desktopLyrics;
+  thumbar = setupTaskbarButtons(window, () => applyThumbarButtons(window));
   taskbarArtwork = setupTaskbarArtwork(window, origin);
   taskbarLyrics = setupTaskbarLyrics(window, origin, preload, runAction);
   onAppMenu = options.appMenu;
@@ -247,7 +253,7 @@ export function setupSystemIntegration(window: BrowserWindow, options: { origin:
   nativeTheme.on('updated', refreshSystemMenus);
   // System dark/light switch (for 菜单栏文字颜色 = 跟随系统), independent of the app's own theme.
   if (isMac) systemPreferences.subscribeNotification('AppleInterfaceThemeChangedNotification', refreshSystemMenus);
-  window.on('closed', () => { taskbarLyrics?.dispose(); taskbarLyrics = undefined; taskbarArtwork?.dispose(); taskbarArtwork = undefined; tray?.destroy(); tray = null; destroyTrayWindows(); main = undefined; });
+  window.on('closed', () => { thumbar = undefined; taskbarLyrics?.dispose(); taskbarLyrics = undefined; taskbarArtwork?.dispose(); taskbarArtwork = undefined; tray?.destroy(); tray = null; destroyTrayWindows(); main = undefined; });
   // Windows drops thumbnail buttons when the window is re-shown.
   window.on('show', refreshSystemMenus);
 }

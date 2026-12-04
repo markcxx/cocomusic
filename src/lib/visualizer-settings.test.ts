@@ -23,3 +23,9 @@ test('空间漫游 reads audio for particle response without a bottom strip', ()
   assert.equal(needsSamples('roaming', 'glow'), true);
   assert.equal(stripTemplate('roaming', 'glow'), null);
 });
+
+test('沉浸封面 is a visual-only full-bleed cover mode without audio sampling or bottom strip', () => {
+  assert.equal(needsSamples('backdrop', 'none'), false);
+  assert.equal(needsSamples('backdrop', 'lines'), false);
+  assert.equal(stripTemplate('backdrop', 'lines'), null);
+});

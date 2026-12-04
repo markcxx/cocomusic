@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useTransform } from 'framer-motion';
 import { ChevronDown, ChevronsDown, ChevronsUp, GalleryHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Cover } from '@/components/common/Cover';
 import { cn } from '@/lib/cn';
 import { useSettings } from '@/lib/settings';
@@ -17,6 +17,7 @@ import { usePageSnap } from './use-page-snap';
 import { useSongStats } from './use-song-stats';
 import { useIdlePlayerBar } from './use-idle-player-bar';
 import { useLatest } from '@/lib/use-latest';
+import { useCoverTint } from './visualizer/cover-tint';
 import { ProgressVisualizer } from './visualizer/Visualizer';
 import { VisualizerPicker } from './visualizer/VisualizerPicker';
 import styles from './LyricsDrawer.module.css';
@@ -30,7 +31,9 @@ import styles from './LyricsDrawer.module.css';
 export function LyricsDrawer() {
   const { lyricsOpen, closeLyrics, track, playing, queueOpen } = usePlayer();
   const stats = useSongStats(track.songId, track.source);
-  const { lyricsBackground, lyricsKeepAwake, lyricsLayout, reduceMotion } = useSettings();
+  const { lyricsBackground, lyricsKeepAwake, lyricsLayout, lyricsVisualizer, reduceMotion } = useSettings();
+  const isBackdropMode = lyricsVisualizer === 'backdrop';
+  const backdropTint = useCoverTint(isBackdropMode ? track.cover : undefined, track.coverSeed);
 
   // 设置 › 歌词页 › 保持屏幕常亮: hold a screen wake lock while lyrics are open and playing.
   useEffect(() => {
@@ -73,7 +76,7 @@ export function LyricsDrawer() {
   if (flowSession !== lyricsOpen) {
     setFlowSession(lyricsOpen);
     setFlow('closed');
-    setFlightHiding(lyricsOpen && !reduceMotion && lyricsLayout !== 'lyrics');
+    setFlightHiding(lyricsOpen && !reduceMotion && lyricsLayout !== 'lyrics' && !isBackdropMode);
   }
   const openFlow = useCallback(() => setFlow(current => (current === 'closed' ? 'open' : current)), []);
   const closeFlow = useCallback(() => setFlow(current => (current === 'open' ? 'closing' : current)), []);
@@ -121,7 +124,7 @@ export function LyricsDrawer() {
 
     if (lyricsOpen && drawer && justOpened) {
       wasOpen.current = true;
-      if (reduceMotion || lyricsLayout === 'lyrics') return;
+      if (reduceMotion || lyricsLayout === 'lyrics' || isBackdropMode) return;
       const from = readThumb();
       const to = readStage(drawer);
       if (!from || !to) { queueMicrotask(() => setFlightHiding(false)); return; }
@@ -133,14 +136,14 @@ export function LyricsDrawer() {
 
     if (justClosed) {
       wasOpen.current = false;
-      if (reduceMotion || lyricsLayout === 'lyrics') return;
+      if (reduceMotion || lyricsLayout === 'lyrics' || isBackdropMode) return;
       const to = readThumb();
       const from = readStage(drawer) ?? lastStageRect.current;
       if (!from || !to) return;
       const id = ++flightSeq.current;
       queueMicrotask(() => setFlight({ id, from, to, src: track.cover, seed: track.coverSeed, direction: 'out' }));
     }
-  }, [lyricsOpen, drawer, reduceMotion, lyricsLayout, track.cover, track.coverSeed]);
+  }, [lyricsOpen, drawer, reduceMotion, lyricsLayout, isBackdropMode, track.cover, track.coverSeed]);
 
   // Keep the latest stage rect updated while open so closing always knows where to fly from.
   useEffect(() => {
@@ -203,7 +206,7 @@ export function LyricsDrawer() {
     return () => observer.disconnect();
   }, [drawer]);
 
-  const useSharedFlight = !reduceMotion && lyricsLayout !== 'lyrics';
+  const useSharedFlight = !reduceMotion && lyricsLayout !== 'lyrics' && !isBackdropMode;
 
   return (
     <>
@@ -211,7 +214,8 @@ export function LyricsDrawer() {
         {lyricsOpen && (
           <motion.section
             ref={setDrawer}
-            className={styles.drawer}
+            className={cn(styles.drawer, isBackdropMode && styles.drawerImmersive)}
+            style={isBackdropMode ? { '--immersive-tint': backdropTint } as CSSProperties : undefined}
             data-theme="dark"
             data-player-surface
             data-lyrics-drawer
@@ -223,8 +227,31 @@ export function LyricsDrawer() {
             exit={useSharedFlight ? { opacity: 0 } : { y: '100%' }}
             transition={useSharedFlight ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] } : { type: 'spring', stiffness: 260, damping: 32 }}
           >
-            {/* 设置 › 歌词页 › 背景: fluid blobs, blurred artwork, or a calm flat backdrop. */}
-            {lyricsBackground === 'fluid' ? (
+            {/* 沉浸封面 mode: sharp full-bleed cover feathered seamlessly into a deep artwork-tinted canvas. */}
+            {isBackdropMode ? (
+              <div
+                className={cn(
+                  styles.immersiveBackdrop,
+                  lyricsLayout !== 'standard' && styles.immersiveBackdropFull,
+                  (onComments || flowUp) && styles.immersiveBackdropDimmed,
+                )}
+                aria-hidden
+              >
+                <AnimatePresence mode="sync" initial={false}>
+                  <motion.div
+                    key={`${track.id}:${track.cover ?? ''}`}
+                    className={styles.immersiveArtFrame}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 1.03 }}
+                    animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduceMotion ? 0.15 : 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <Cover seed={track.coverSeed} src={track.cover} className={styles.immersiveArt} />
+                  </motion.div>
+                </AnimatePresence>
+                <div className={styles.immersiveVignette} />
+              </div>
+            ) : lyricsBackground === 'fluid' ? (
               <FluidBackdrop src={track.cover} seed={track.coverSeed} playing={playing} reduceMotion={reduceMotion} />
             ) : (
               <div className={cn(styles.backdrop, lyricsBackground === 'plain' && styles.backdropPlain)} aria-hidden>

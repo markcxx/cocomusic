@@ -52,21 +52,22 @@ function readPalette(): ChartPalette {
   }
   const root = document.documentElement;
   const cs = getComputedStyle(root);
-  const dark = root.dataset.theme === 'dark';
+  const dark = root.dataset.colorScheme === 'dark' || root.dataset.theme === 'dark';
   const accent = cs.getPropertyValue('--accent').trim() || '#7c5cff';
   const accentRgb = cs.getPropertyValue('--accent-rgb').trim() || '124, 92, 255';
-  const inkRgb = cs.getPropertyValue('--ink-rgb').trim() || (dark ? '255, 255, 255' : '24, 24, 34');
+  const divider = cs.getPropertyValue('--divider').trim();
+  const popover = cs.getPropertyValue('--popover').trim();
   return {
     dark,
     accent,
     accentRgb,
-    textStrong: cs.getPropertyValue('--text-strong').trim() || (dark ? '#f5f5f7' : '#1c1c22'),
-    textBody: cs.getPropertyValue('--text-body').trim() || (dark ? '#d1d1dc' : '#484856'),
-    textMuted: cs.getPropertyValue('--text-muted').trim() || (dark ? '#8c8c9c' : '#7b7b8a'),
-    splitLine: `rgba(${inkRgb}, ${dark ? '0.09' : '0.07'})`,
-    cardBg: cs.getPropertyValue('--card').trim() || (dark ? '#1c1c24' : '#ffffff'),
-    tooltipBg: dark ? 'rgba(24, 24, 32, 0.94)' : 'rgba(255, 255, 255, 0.96)',
-    tooltipBorder: `rgba(${inkRgb}, ${dark ? '0.14' : '0.1'})`,
+    textStrong: cs.getPropertyValue('--text-strong').trim() || (dark ? '#f1effa' : '#25294a'),
+    textBody: cs.getPropertyValue('--text').trim() || cs.getPropertyValue('--text-secondary').trim() || (dark ? '#d9d6e6' : '#353342'),
+    textMuted: cs.getPropertyValue('--text-muted').trim() || (dark ? '#9b97b0' : '#5f627a'),
+    splitLine: divider || (dark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(40, 32, 80, 0.08)'),
+    cardBg: cs.getPropertyValue('--card').trim() || (dark ? '#221f32' : '#ffffff'),
+    tooltipBg: popover || (dark ? 'rgba(38, 35, 56, 0.96)' : 'rgba(250, 249, 255, 0.96)'),
+    tooltipBorder: dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(40, 32, 80, 0.12)',
   };
 }
 
@@ -76,7 +77,10 @@ export function useChartPalette(): ChartPalette {
   useEffect(() => {
     const sync = () => setPalette(readPalette());
     const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class'] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-color-scheme', 'data-ui-style', 'data-theme', 'style', 'class'],
+    });
     return () => observer.disconnect();
   }, []);
   return palette;
