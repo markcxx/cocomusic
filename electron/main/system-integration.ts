@@ -64,7 +64,7 @@ export function runAction(action: MenuAction) {
     case 'quit': app.quit(); return;
     case 'lyrics': lyrics?.()?.set('toggle'); return;
     case 'lyrics-lock': { const desktop = lyrics?.(); desktop?.lock(!desktop.locked()); return; }
-    case 'mini': hidePanel(); toggleMini(main); if (!main.isVisible()) main.show(); refreshSystemMenus(); return;
+    case 'mini': hidePanel(); toggleMini(main); if (main.isMinimized()) main.restore(); if (!main.isVisible()) main.show(); refreshSystemMenus(); return;
     case 'settings': hidePanel(); showWindow(); main.webContents.send(IPC.systemAction, 'settings'); return;
     case 'account': hidePanel(); showWindow(); main.webContents.send(IPC.systemAction, 'account'); return;
     default: main.webContents.send(IPC.systemAction, action);

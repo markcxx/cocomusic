@@ -374,9 +374,13 @@ export function toggleMini(window: BrowserWindow) {
   if (previous) {
     const dock = miniDock.get(window);
     dockWatchers.get(window)?.stopHoverWatch();
-    if (!dock?.side) miniPosition.set(window, { x: window.getBounds().x, y: window.getBounds().y });
+    if (!dock?.side && !window.isMinimized()) {
+      miniPosition.set(window, { x: window.getBounds().x, y: window.getBounds().y });
+    }
     clearMiniDock(window, false);
     miniState.delete(window);
+    if (window.isMinimized()) window.restore();
+    if (!window.isVisible()) window.show();
     window.setAlwaysOnTop(false);
     window.setSkipTaskbar(false);
     window.setResizable(true);
@@ -388,15 +392,21 @@ export function toggleMini(window: BrowserWindow) {
     return;
   }
 
+  // Restore before resizing: on Windows a minimized window ignores setBounds()
+  // and later restores to its full normal size while rendering the mini layout.
+  if (window.isMinimized()) window.restore();
+  if (!window.isVisible()) window.show();
   updateScenicRegions(window, 0, 0, 0);
-  miniState.set(window, { bounds: window.getNormalBounds(), maximized: window.isMaximized() });
-  if (window.isMaximized()) window.unmaximize();
+  const normalBounds = window.getNormalBounds();
+  const maximized = window.isMaximized();
+  miniState.set(window, { bounds: normalBounds, maximized });
+  if (maximized) window.unmaximize();
   // Tell the renderer first so the mini layout is painted before the window shrinks.
   window.webContents.send(IPC.miniChanged, true);
   window.setMinimumSize(MINI_WIDTH, MINI_HEIGHT);
   setMiniSurface(window, true);
   window.setAlwaysOnTop(true, 'floating');
-  const area = screen.getDisplayMatching(window.getBounds()).workArea;
+  const area = screen.getDisplayMatching(normalBounds).workArea;
   const saved = miniPosition.get(window);
   // Default: bottom-right corner of the current display, like a desktop widget.
   const x = saved ? Math.min(Math.max(saved.x, area.x), area.x + area.width - MINI_WIDTH) : area.x + area.width - MINI_WIDTH - 24;
