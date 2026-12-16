@@ -12,7 +12,9 @@
 </p>
 
 <p align="center">
+  <a href="https://cocomusic.cn">官方网站</a> ·
   <a href="https://github.com/markcxx/cocomusic/releases">下载安装</a> ·
+  <a href="#功能特性">功能特性</a> ·
   <a href="#界面预览">界面预览</a> ·
   <a href="#本地开发">本地开发</a> ·
   <a href="https://github.com/markcxx/cocomusic/issues">反馈问题</a>
@@ -27,152 +29,110 @@
 </p>
 
 <p align="center">
-  <a href="#下载"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-7152A5" alt="支持 macOS、Windows 和 Linux" /></a>
+  <a href="#下载安装"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-7152A5" alt="支持 macOS、Windows 和 Linux" /></a>
   <a href="package.json"><img src="https://img.shields.io/github/package-json/dependency-version/markcxx/cocomusic/dev/electron?label=Electron&amp;logo=electron&amp;logoColor=white&amp;color=47848F" alt="Electron 版本" /></a>
   <a href="package.json"><img src="https://img.shields.io/github/package-json/dependency-version/markcxx/cocomusic/next?label=Next.js&amp;logo=nextdotjs&amp;logoColor=white&amp;color=111111" alt="Next.js 版本" /></a>
   <a href="package.json"><img src="https://img.shields.io/github/package-json/dependency-version/markcxx/cocomusic/react?label=React&amp;logo=react&amp;logoColor=white&amp;color=149ECA" alt="React 版本" /></a>
   <a href="package.json"><img src="https://img.shields.io/github/package-json/dependency-version/markcxx/cocomusic/dev/typescript?label=TypeScript&amp;logo=typescript&amp;logoColor=white&amp;color=3178C6" alt="TypeScript 版本" /></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/minimal-home.webp" alt="CoCo Music 简约浅色首页（网易云音乐）" />
+</p>
+
 ## 功能特性
 
-### 多平台曲库与账号
+### 多平台曲库与跨源播放
 
-接入网易云音乐、QQ 音乐、酷狗音乐与酷狗概念版，支持推荐歌单、新歌、排行榜、专辑和歌手浏览。歌曲、歌单、专辑与歌手均可搜索，并提供热搜、输入建议、搜索历史和分类筛选。
+接入 **网易云音乐、QQ 音乐、酷狗音乐与酷狗概念版**，顶栏即可直接切换。各平台独立扫码登录并自动续期，切平台不会打断当前播放队列，队列中的每首歌仍按原来源播放。
 
-支持扫码登录，各平台账号独立保存。登录后可同步喜欢的歌曲、访问创建及收藏的歌单，并管理歌单及其中的歌曲。酷狗概念版另支持会员信息查询、每日权益领取与自动签到。
+- **各平台首页与推荐**：网易云每日推荐 / 雷达歌单 / 场景歌单 / 私人 FM，QQ 音乐猜你喜欢 / 每日 30 首 / 百万收藏 / 新歌推荐，酷狗与概念版每日推荐 / 随心漫游；酷狗概念版另支持会员状态查询、每日权益领取与自动签到。
+- **灰歌匹配与试听续播**：可选开启跨平台匹配可播音源，以及将试听片段自动匹配为其他平台的完整版并从当前进度续播（默认关闭，可指定优先平台或自动优先有会员权益的平台）。
+- **浏览与搜索**：歌单广场、排行榜、歌手多维筛选目录（地区 / 类型 / 流派 / 首字母）、歌手热门曲目 / 专辑 / MV / 简介；单曲、歌单、专辑、歌手、MV 分栏搜索，支持热搜、联想建议、搜索历史，以及在搜索页独立切换搜索源。
 
-### 歌单与播放
+### 五种窗口外观
 
-本地歌单可混合收录不同平台歌曲与本地文件，支持分享链接导入，以及将平台歌单、专辑或播放队列保存为本地歌单。切换曲库平台后，已有队列仍按歌曲原始来源播放。
+- **简约**：默认风格，浅灰底配白卡片，层级清楚。
+- **Fluent**：Windows 11 分层与亚克力风格，侧栏支持展开、图标栏与覆盖模式，底部播放栏自动跟随当前封面取色。
+- **分区玻璃质感**：侧栏与内容区分区磨砂，macOS 通过原生模块实现分区模糊。
+- **毛玻璃**：内置 9 款渐变预设，支持自定义本地壁纸，背景模糊、遮罩、窗口与面板不透明度独立调节。
+- **透明窗口**：窗口直接透出桌面壁纸与下层窗口（涉及透明窗口的切换需重启生效）。
 
-- 顺序播放、随机播放、单曲循环与播放队列管理。
-- 在线音质选择、倍速播放、淡入淡出及音频输出设备切换。
-- 恢复上次的歌曲、队列与播放位置，支持播放失败自动跳过。
-- 歌曲列表搜索与批量操作，可选择双击时播放整个列表或仅插入当前歌曲。
+支持浅色、深色与跟随系统，主题色可固定或跟随专辑封面动态变化，并提供界面缩放与减弱动态效果选项。
 
-### 歌词与可视化
+### 歌词页、可视化与封面流
 
-歌词页提供标准、居中与纯歌词三种布局，支持同步滚动、翻译、点击歌词跳转，以及字号、对齐和时间偏移调整。背景可选择流体动态、封面模糊或纯色，并自定义歌词与可视化配色。展开封面流后，可以滚动或拖动浏览播放队列，点击封面切歌。
+- **布局与背景**：提供标准、居中、纯歌词三种布局，背景支持流体动态、封面模糊、纯色，以及将封面铺满舞台的「沉浸封面」模式。
+- **歌词交互**：逐字卡拉 OK 流光、长音微上浮、间奏呼吸点、双语翻译与时间偏移；手动滚动歌词时自动吸附「寻句标尺」点击即播；拖动进度条可实时预览歌词并标注副歌 / 试听区间；支持「只听高潮」模式，从副歌起播并在片段结束后自动切歌。
+- **封面流切歌**：点击歌词页封面展开三维唱片队列，支持滚轮、拖拽和方向键翻碟，点击中央封面切歌，按 `Esc` 返回。
+- **八种实时音频可视化**：细线频谱、柔光波、镜面倒影、经典唱片（可叠加细线频谱或柔光波）、跳动旋律、迷幻水波、动感音阶，以及基于 WebGL / Three.js 的三维「星河漫游」（不支持 WebGL 或开启减弱动态效果时自动回退）。桌面端直接读取实际音频输出流驱动。
 
-内置细线频谱、柔光波、镜面倒影、经典唱片、跳动旋律、迷幻水波、动感音阶和星河漫游八种效果。经典唱片可叠加频谱或柔光效果，星河漫游提供独立的三维歌词场景；设备不支持 WebGL 或启用减弱动态效果时可回退到普通歌词。
+### 实体黑胶唱片架与唱片箱
 
-### 外观与个性化
+「我喜欢」、本地音乐和本地歌单除了常规列表，还可切换为实体黑胶视图，将歌曲按专辑收进黑胶封套：
 
-- **简约**：中性配色与清爽的内容卡片，作为默认界面风格。
-- **Fluent**：Windows 11 风格的控件与分层，支持展开、图标栏及覆盖式导航，播放栏配色跟随封面。
-- **毛玻璃**：预设主题与自定义背景图，可分别调整图片模糊、遮罩、窗口和面板不透明度。
-- **透明窗口**：透出桌面与其他窗口，支持面板底色和模糊调节。
+- **唱片架**：整面架子陈列，悬停时唱片向上滑出并透出封面光晕，点击展开曲目清单。
+- **唱片箱**：带纵深堆叠，支持滚轮或方向键翻碟，右侧同步显示曲目并一键落针播放。
+- 支持默认、大碟优先和按封面主色相排列的「虹色墙」排序；专辑详情页头图也提供可点击播放的交互式黑胶封面。
 
-支持浅色、深色、跟随系统、主题色、封面取色、界面缩放与减弱动态效果。自定义背景图仅用于毛玻璃风格，最近选择的图片保存在本机；涉及透明窗口的切换需重启应用后生效。
+### 听歌印记与年度报告
 
-### 本地音乐与下载
+本地 SQLite 自动汇总四大在线平台与本地音频的播放轨迹：
 
-支持文件夹递归扫描、文件拖放与系统「打开方式」，读取音频标签、封面、内嵌歌词及同名歌词文件。本地歌曲可搜索、播放并加入歌单，与在线曲库一起管理。
+- **听歌印记**：支持全部、今年、近 30 天、近 7 天四档时间维度，提供累计时长、每日播放与时长双轴趋势、24 小时活跃节律及音源占比；已登录网易云音乐或 QQ 音乐时，还可查看对应账号的历年官方听歌数据。
+- **12 章节年度听歌报告**：内置 12 套 9:16 主题插画（年度封面、听歌时长、曲库广度、听歌天数、月度走势、最热闹的一天、常听时段、深夜单曲、年度单曲、年度歌手、音源分布、听歌人格），任意一页均可导出高清 PNG 海报。
 
-下载前核验当前账号可用音质，可选择附带歌词、允许试听片段及音质降级。下载管理支持并发、进度、取消与重试，可自定义保存目录和文件命名，写入歌曲信息、封面及同名 `.lrc` 歌词；试听片段会在文件名中标记。
+### 桌面集成
 
-### 评论与 MV
+- **桌面歌词**：提供经典描边悬浮与「灵动胶囊」双形态，支持锁定鼠标穿透、单双行、翻译、逐字高亮及样式自定义；灵动胶囊悬停时向两侧展开控制按钮。
+- **迷你播放器**：收成小胶囊保留旋转封面、滚动歌词和环形进度播放键，拖到屏幕边缘自动磁吸收成旋转的「黑胶耳」。
+- **系统级歌词**：macOS 支持顶部菜单栏滚动歌词与悬停快捷控制；Windows 原生任务栏嵌入歌词，跟随系统浅 / 深色、自动避让系统控件，悬停展开播放控制，任务栏缩略图带封面与控制按钮。
+- 支持应用内与全局快捷键自定义、系统托盘、开机启动、后台播放和切歌通知。
 
-支持歌曲评论、回复，以及推荐、最热和最新排序。歌词页与独立评论页均可查看评论。歌曲关联 MV 支持平台可用清晰度、倍速、画中画和全屏播放，并可在同页查看歌曲评论。
+### 本地音乐、混合歌单、MV 与下载
 
-### 桌面集成与数据
-
-迷你播放器保留封面、播放控制与滚动歌词。桌面歌词支持锁定、双行、翻译、逐字高亮，以及颜色、字号、字重和描边调整；macOS 提供菜单栏歌词，Windows 提供带悬停播放控制的任务栏歌词。
-
-支持应用内与全局快捷键、系统托盘、开机启动、后台播放和切歌通知。本地曲库、歌单、下载记录与播放状态使用 SQLite 保存，支持旧数据迁移、备份恢复、应用内更新及更新日志。
-
-音乐内容、音质与账号功能受平台授权限制。系统窗口效果因平台而异，Linux 桌面歌词的置顶与交互能力取决于桌面环境。
-
-## 下载
-
-前往 [Releases](https://github.com/markcxx/cocomusic/releases) 获取安装包。
-
-| 系统 | 架构 | 安装包 |
-| --- | --- | --- |
-| macOS | Apple Silicon / Intel | DMG、ZIP |
-| Windows | x64 | EXE 安装程序 |
-| Linux | x64 | AppImage、deb |
-
-安装包尚未进行开发者代码签名，首次打开可能出现系统安全提示。
+- **本地音乐与混合歌单**：文件夹递归扫描、拖拽导入与系统「打开方式」，自动读取音频标签、内嵌封面、毫秒级 SYLT 同步歌词与同名 `.lrc`。本地歌单支持混合收录四平台歌曲和本地音频，并可粘贴分享链接一键导入。
+- **MV 与评论**：支持网易云、QQ 音乐、酷狗关联 MV 及 MV 榜单 / 地区筛选，观看 MV 自动暂停音乐、退出恢复原进度，支持清晰度、倍速、画中画与全屏；歌曲、歌单、专辑均支持评论浏览，网易云和 QQ 音乐支持发表评论与回复，歌词页下滑即可切到评论区。
+- **音质核验与下载**：单曲和批量下载前核验当前账号真实可用音质，默认不静默保存试听片段（可选允许降级或保存试听并在文件名标记），并发下载自动写入歌曲信息、封面及 `.lrc` 歌词。
+- **播放与数据**：切歌淡入淡出、倍速播放、指定音频输出设备、断点记忆队列与进度、大歌单后台补齐；曲库、歌单、下载记录与统计使用 SQLite 存储，支持备份恢复与带 SHA-256 校验的应用内更新。
 
 ## 界面预览
 
-### 简约与 Fluent
+### 外观风格与多平台
 
-![QQ 音乐 · 简约浅色首页与播放栏](docs/screenshots/minimal-home.png)
+![QQ 音乐 · Fluent 浅色首页与封面取色播放栏](docs/screenshots/fluent-home.webp)
 
-![网易云音乐 · Fluent 浅色首页](docs/screenshots/fluent-home.png)
+![酷狗概念版 · Fluent 深色模式](docs/screenshots/fluent-dark.webp)
+
+![分区玻璃质感外观](docs/screenshots/glass-texture.webp)
+
+![原生透明窗口外观](docs/screenshots/transparent-window.webp)
 
 <details>
-<summary>深色模式、Fluent 收起导航与设置页</summary>
+<summary>更多外观、换肤面板与设置页</summary>
 
-![QQ 音乐 · 简约深色首页](docs/screenshots/minimal-dark.png)
+![简约深色首页](docs/screenshots/minimal-dark.webp)
 
-![网易云音乐 · Fluent 深色歌单广场](docs/screenshots/fluent-dark.png)
+![Fluent 紧凑图标导航栏](docs/screenshots/fluent-navigation-compact.webp)
 
-![Fluent 收起导航](docs/screenshots/fluent-navigation-compact.jpg)
+![毛玻璃浅色首页](docs/screenshots/glass-home.webp)
 
-![Fluent 设置](docs/screenshots/fluent-settings.jpg)
+![9 款预设换肤面板](docs/screenshots/skin-panel.jpg)
+
+![设置页面](docs/screenshots/settings-appearance.jpg)
 
 </details>
 
-### 毛玻璃、换肤与背景图
+### 歌词页、可视化与封面流
+
+![封面流：三维翻碟浏览播放队列](docs/screenshots/cover-flow.png)
+
+![经典黑胶唱片与底部细线频谱](docs/screenshots/lyrics-vinyl.png)
+
+![星河漫游 3D 歌词场景](docs/screenshots/lyrics-roaming.png)
 
 <details>
-<summary>毛玻璃风格与换肤</summary>
-
-![酷狗音乐 · 毛玻璃浅色首页](docs/screenshots/glass-home.png)
-
-![换肤](docs/screenshots/skin-panel.jpg)
-
-</details>
-
-![网易云音乐 · 毛玻璃深色歌手目录](docs/screenshots/glass-artists.png)
-
-### 透明窗口
-
-![酷狗音乐 · 透明窗口浅色首页](docs/screenshots/transparent-window.png)
-
-<details>
-<summary>透明窗口深色排行榜</summary>
-
-![酷狗音乐 · 透明窗口深色排行榜](docs/screenshots/transparent-charts.png)
-
-</details>
-
-### 封面流与歌词背景
-
-在歌词页展开封面流，滚动或拖动浏览播放队列，点击中央封面播放，按 Esc 返回歌词。
-
-![封面流：滚动浏览队列中的专辑封面](docs/screenshots/cover-flow.png)
-
-播放器背景可选择随封面取色的流体动态、封面模糊或纯色。
-
-![流体动态背景与同步歌词](docs/screenshots/lyrics-fluid.png)
-
-<details>
-<summary>封面模糊背景</summary>
-
-![封面模糊背景与同步歌词](docs/screenshots/lyrics-cover-blur.png)
-
-</details>
-
-### 歌词布局与可视化
-
-<details>
-<summary>居中、纯歌词布局与播放模式面板</summary>
-
-![居中布局：封面、歌曲信息与双行歌词](docs/screenshots/lyrics-centered.jpg)
-
-![纯歌词布局](docs/screenshots/lyrics-only.jpg)
-
-![播放模式面板：布局与八种效果](docs/screenshots/visualizer-picker.jpg)
-
-</details>
-
-<details>
-<summary>八种可视化效果</summary>
+<summary>八种音频可视化与更多歌词布局</summary>
 
 | 细线频谱 | 柔光波 |
 | --- | --- |
@@ -188,120 +148,36 @@
 
 | 动感音阶 | 星河漫游 |
 | --- | --- |
-| ![动感音阶](docs/screenshots/lyrics-scale.png) | ![星河漫游的三维歌词场景](docs/screenshots/lyrics-roaming.png) |
+| ![动感音阶](docs/screenshots/lyrics-scale.png) | ![星河漫游](docs/screenshots/lyrics-roaming.png) |
+
+![流体动态背景与同步歌词](docs/screenshots/lyrics-fluid.png)
+
+![居中歌词布局](docs/screenshots/lyrics-centered.jpg)
+
+![纯歌词布局](docs/screenshots/lyrics-only.jpg)
 
 </details>
 
-### 多平台浏览与搜索
+### 黑胶唱片架与唱片箱
 
-<details>
-<summary>平台切换与各平台首页</summary>
+![实体黑胶唱片架视图](docs/screenshots/vinyl-shelf.webp)
 
-![曲库平台选择](docs/screenshots/catalog-platforms.jpg)
+![纵深唱片箱翻碟视图](docs/screenshots/vinyl-crate.webp)
 
-![酷狗概念版首页](docs/screenshots/concept-home.jpg)
+### 听歌印记与年度报告
 
-</details>
+![听歌印记跨平台统计面板](docs/screenshots/insights.webp)
 
-<details>
-<summary>发现音乐、新歌速递与排行榜</summary>
+![12 章节年度听歌报告海报总览](docs/annual-report/overview.webp)
 
-![发现音乐：分类与歌单](docs/screenshots/fluent-dark.png)
+### 桌面歌词、迷你播放器与任务栏
 
-![新歌速递](docs/screenshots/new-releases.jpg)
-
-![排行榜](docs/screenshots/charts-current.jpg)
-
-</details>
-
-<details>
-<summary>歌手目录、歌曲、专辑与简介</summary>
-
-![歌手目录：地区、类型与首字母筛选](docs/screenshots/glass-artists.png)
-
-![歌手详情：热门歌曲](docs/screenshots/artist-current.jpg)
-
-![歌手专辑](docs/screenshots/artist-albums.jpg)
-
-![歌手简介](docs/screenshots/artist-biography.jpg)
-
-![专辑详情](docs/screenshots/album-current.jpg)
-
-</details>
-
-<details>
-<summary>歌曲、歌单、专辑与歌手搜索</summary>
-
-![歌曲搜索](docs/screenshots/search-current.jpg)
-
-![歌单搜索](docs/screenshots/search-playlists.jpg)
-
-![专辑搜索](docs/screenshots/search-albums.jpg)
-
-![歌手搜索](docs/screenshots/search-artists.jpg)
-
-</details>
-
-### 账号、歌单与播放队列
-
-<details>
-<summary>账号、概念版权益与喜欢的歌曲</summary>
-
-![账号概览](docs/screenshots/account-current.jpg)
-
-![酷狗概念版权益](docs/screenshots/concept-membership.jpg)
-
-![我喜欢的歌曲](docs/screenshots/liked-current.jpg)
-
-</details>
-
-![平台歌单详情](docs/screenshots/playlist-current.jpg)
-
-<details>
-<summary>本地歌单、分享链接导入、队列与最近播放</summary>
-
-![本地歌单](docs/screenshots/local-playlist.jpg)
-
-![分享链接导入歌单](docs/screenshots/playlist-import.jpg)
-
-![播放队列](docs/screenshots/play-queue.jpg)
-
-![最近播放](docs/screenshots/recent-plays.jpg)
-
-</details>
-
-### 本地音乐、音质与下载
-
-![本地音乐](docs/screenshots/local-library.jpg)
-
-<details>
-<summary>下载前选择音质与下载任务管理</summary>
-
-![下载音质：歌词、试听与降级选项](docs/screenshots/download-quality-current.jpg)
-
-![下载管理](docs/screenshots/downloads-manager.jpg)
-
-</details>
-
-### 评论与 MV
-
-![MV 播放器与同页评论](docs/screenshots/mv-player.jpg)
-
-<details>
-<summary>独立评论页与歌词页评论</summary>
-
-![独立歌曲评论](docs/screenshots/comments-current.jpg)
-
-![歌词页中的评论](docs/screenshots/lyrics-comments.jpg)
-
-</details>
-
-### 迷你播放器与桌面歌词
+![灵动胶囊桌面歌词与悬停控制](docs/screenshots/island-lyrics.webp)
 
 ![迷你播放器](docs/screenshots/mini-player.jpg)
 
 <details>
-<summary>桌面歌词、菜单栏歌词与任务栏歌词</summary>
+<summary>经典桌面歌词、macOS 菜单栏与 Windows 任务栏歌词</summary>
 
 ![桌面歌词独立透明窗口](docs/screenshots/desktop-lyrics-current.png)
 
@@ -311,13 +187,44 @@
 
 ![Windows 深色任务栏歌词](docs/screenshots/taskbar-lyrics-dark.png)
 
-![Windows 任务栏歌词的悬停播放控制](docs/screenshots/taskbar-lyrics-controls.png)
+![Windows 任务栏歌词悬停播放控制](docs/screenshots/taskbar-lyrics-controls.png)
 
 </details>
 
-### 设置分组
+### MV、歌单、本地音乐与下载
 
-![设置页面](docs/screenshots/settings-appearance.jpg)
+![MV 榜单与地区筛选](docs/screenshots/mv-discover.webp)
+
+<details>
+<summary>MV 播放、评论、酷狗概念版权益、本地音乐与下载核验</summary>
+
+![MV 播放器与同页评论](docs/screenshots/mv-player.jpg)
+
+![歌曲评论](docs/screenshots/comments-current.jpg)
+
+![酷狗概念版会员与每日自动签到](docs/screenshots/concept-membership.jpg)
+
+![本地音乐曲库](docs/screenshots/local-library.jpg)
+
+![粘贴分享链接导入歌单](docs/screenshots/playlist-import.jpg)
+
+![下载前音质核验与歌词选项](docs/screenshots/download-quality-current.jpg)
+
+![下载管理](docs/screenshots/downloads-manager.jpg)
+
+</details>
+
+## 下载安装
+
+前往 [官网下载页](https://cocomusic.cn/download) 或 [GitHub Releases](https://github.com/markcxx/cocomusic/releases) 获取对应系统的安装包：
+
+| 系统 | 架构 | 安装包格式 |
+| --- | --- | --- |
+| macOS | Apple Silicon / Intel | DMG、ZIP |
+| Windows | x64 | EXE 安装程序 |
+| Linux | x64 | AppImage、DEB |
+
+安装包尚未进行开发者代码签名，首次打开可能会出现系统安全提示。系统窗口效果因平台而异，Linux 桌面歌词的置顶与鼠标穿透能力取决于具体的桌面环境。
 
 ## 本地开发
 
@@ -333,27 +240,27 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run dev` | 启动桌面开发环境，支持热更新 |
-| `npm run dev:web` | 预览网页界面 |
-| `npm run typecheck` | 类型检查 |
-| `npm run lint` | 代码检查 |
-| `npm test` | 运行测试 |
-| `npm run build` | 构建应用 |
+| `npm run dev:web` | 预览网页界面（`127.0.0.1:3457`） |
+| `npm run typecheck` | 运行应用与 Electron 类型检查 |
+| `npm run lint` | 运行 ESLint 代码检查 |
+| `npm test` | 运行单元测试与集成测试 |
+| `npm run build` | 构建 Electron 主进程与 Next.js 产物 |
 | `npm run dist:mac` | 打包 macOS 安装包 |
 | `npm run dist:win` | 打包 Windows 安装包 |
 | `npm run dist:linux` | 打包 Linux 安装包 |
 
-系统窗口、文件选择与全局快捷键等功能需要桌面客户端。各平台安装包通过 GitHub Actions 构建并发布到 Releases。
+系统窗口材质、文件选择、音频输出流与全局快捷键等能力依赖桌面端环境。各平台正式安装包由 GitHub Actions 自动构建并发布至 Releases。
 
 ## 反馈与参与
 
-欢迎提交 [Issue](https://github.com/markcxx/cocomusic/issues) 或 Pull Request。反馈问题时请附上应用版本、操作系统与复现步骤。
+欢迎提交 [Issue](https://github.com/markcxx/cocomusic/issues) 或 Pull Request。反馈问题时请附上应用版本号、操作系统及复现步骤。
 
 ## 致谢
 
 感谢 [LINUX DO](https://linux.do/) 社区对开源分享的支持。
 
-## 许可证
+## 许可证与声明
 
-本项目采用 [GPL-3.0-only](LICENSE) 协议开源。
+本项目基于 [GNU GPL v3.0](LICENSE) 协议开源。
 
-CoCo Music 是独立开发的第三方客户端，与所接入平台无官方隶属或合作关系。音乐、封面及歌词等内容归各自权利人所有；播放范围和音质取决于平台授权、账号权益及地区限制。
+CoCo Music 是独立开发的第三方客户端，与所接入音乐平台无官方隶属或合作关系。音乐、封面及歌词等内容归各自权利人所有；可播放范围、下载权限与音质取决于各平台授权、账号权益及地区限制。
