@@ -5,6 +5,7 @@ import { Clock3, Disc3, ListMusic, Mic2, Music2, Search, Trash2, X } from 'lucid
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { catalogApi, useCatalog, type CatalogAlbum, type CatalogArtist, type CatalogPlaylist, type CatalogTrack, type Resource, type SearchDiscovery, type CatalogSource } from '@/lib/catalog-client';
 import { cn } from '@/lib/cn';
 import { searchHistory, useSearchHistory } from '@/lib/search-history';
@@ -148,7 +149,19 @@ function Suggestions({ keyword, props }: { keyword: string; props: Props }) {
         return (
           <section key={group.kind} className={styles.section}>
             <header className={styles.sectionHeader}><span className={styles.groupLabel}>{group.icon}{group.label}</span></header>
-            {entries.map(({ item, index }) => (
+            {entries.map(({ item, index }) => item.kind === 'song' ? (
+              <div
+                key={`${item.kind}:${index}`}
+                id={`search-option-${index}`}
+                role="option"
+                aria-selected={props.active === index}
+                className={cn(styles.row, styles.songRow, props.active === index && styles.active)}
+                onPointerEnter={() => props.onHover(index)}
+                onClick={() => { if (!window.getSelection()?.toString()) props.onActivate(item); }}
+              >
+                <SuggestionContent item={item} keyword={keyword} />
+              </div>
+            ) : (
               <Row key={`${item.kind}:${index}`} index={index} item={item} {...props}>
                 <SuggestionContent item={item} keyword={keyword} />
               </Row>
@@ -163,7 +176,7 @@ function Suggestions({ keyword, props }: { keyword: string; props: Props }) {
 function SuggestionContent({ item, keyword }: { item: PanelItem; keyword: string }) {
   switch (item.kind) {
     case 'song':
-      return <><Cover seed={`s:${item.track.id}`} src={item.track.cover} size={32} radius={6} /><span className={styles.rowText}><Highlight text={item.track.title} match={keyword} /><small> — {item.track.artist}</small></span></>;
+      return <><Cover seed={`s:${item.track.id}`} src={item.track.cover} size={32} radius={6} /><span className={styles.songSuggestionText}><span className={styles.songSuggestionTitle}><Highlight text={item.track.title} match={keyword} /><TrackTitleCopy title={item.track.title} tabIndex={-1} /></span><small>{item.track.artist}</small></span></>;
     case 'artist':
       return <><Cover seed={`a:${item.artist.id}`} src={item.artist.avatar} size={32} radius={999} /><span className={styles.rowText}><Highlight text={item.artist.name} match={keyword} />{item.artist.alias && <small> {item.artist.alias}</small>}</span></>;
     case 'album':

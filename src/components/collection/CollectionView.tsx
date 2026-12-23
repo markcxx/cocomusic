@@ -81,7 +81,7 @@ export function CollectionView({ kind, id, source, title, favorites = false }: C
     list: { ...list, items: tracks },
     blocked: !player.playing || paused || list.loading || list.refreshing,
     onFound: () => {
-      if (filtering) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+      if (filtering) setFilter('');
       setViewMode('list');
     },
   });
@@ -187,6 +187,7 @@ export function CollectionView({ kind, id, source, title, favorites = false }: C
         <VinylCrateView
           tracks={visible}
           loading={list.loading}
+          reveal={locator.reveal}
           onPlayTrack={playCollection}
           emptyText={filtering ? '没有匹配的唱片' : '暂无公开歌曲'}
         />

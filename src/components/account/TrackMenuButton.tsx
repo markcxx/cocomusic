@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, ImageDown, ListEnd, ListMinus, ListStart, MoreHorizontal, Play } from 'lucide-react';
+import { Download, ImageDown, ListEnd, ListMinus, ListStart, MoreHorizontal, Play } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { downloads } from '@/components/downloads/download-store';
 import { usePlayer } from '@/components/player/player-store';
@@ -56,11 +56,10 @@ export function useTrackMenu(playlist?: PlaylistRef, onRemoved?: (trackId: strin
       } satisfies MenuItem] : []),
       { type: 'divider' },
       ...addTo.items([track], { exclude: playlist }),
-      { type: 'divider' },
-      ...(removable ? [{ label: '从歌单中移除', icon: <ListMinus size={15} strokeWidth={1.5} />, danger: true, onSelect: () => void remove() } satisfies MenuItem] : []),
-      { label: '复制歌曲信息', icon: <Copy size={15} strokeWidth={1.5} />, onSelect: async () => {
-        try { await navigator.clipboard.writeText(`${track.title} - ${track.artist}`); toast.success('已复制'); } catch { toast.error('复制失败'); }
-      } },
+      ...(removable ? [
+        { type: 'divider' } satisfies MenuItem,
+        { label: '从歌单中移除', icon: <ListMinus size={15} strokeWidth={1.5} />, danger: true, onSelect: () => void remove() },
+      ] : []),
     ];
   };
 
@@ -69,7 +68,8 @@ export function useTrackMenu(playlist?: PlaylistRef, onRemoved?: (trackId: strin
 
 /**
  * Per-track "更多" menu: queue, download, add to a playlist (本地歌单 or the
- * account's own), remove from the playlist being shown, copy info.
+ * account's own), and remove from the playlist being shown. Song titles use
+ * the separate hover copy affordance so the row menu stays focused on actions.
  */
 export function TrackMenuButton({ track, playlist, onRemoved }: { track: Track; playlist?: PlaylistRef; onRemoved?: (trackId: string) => void }) {
   const { itemsFor, dialogs } = useTrackMenu(playlist, onRemoved);

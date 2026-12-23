@@ -30,6 +30,7 @@ export function useSongWindow(tracks: readonly Pick<Track, 'id'>[], { preserveSc
     const root = rows?.closest<HTMLElement>('[data-scroll-root]');
     if (!rows || !root || !count) { previous.current = null; return; }
     const ids = tracks.map(track => track.id);
+    const stickyBars = Array.from(root.querySelectorAll<HTMLElement>('[data-sticky-bar]'));
 
     const geometry = () => {
       const viewport = root.getBoundingClientRect();
@@ -40,7 +41,7 @@ export function useSongWindow(tracks: readonly Pick<Track, 'id'>[], { preserveSc
       const height = rowHeightFromRect(bounds.height, count);
       let inset = 0;
       let revealInset = 0;
-      for (const bar of root.querySelectorAll<HTMLElement>('[data-sticky-bar]')) {
+      for (const bar of stickyBars) {
         // A toolbar after this table must not affect its reveal position.
         if (!(bar.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
         const rect = bar.getBoundingClientRect();
@@ -93,15 +94,25 @@ export function useSongWindow(tracks: readonly Pick<Track, 'id'>[], { preserveSc
       previous.current = { key: preserveScrollKey, ids, anchor };
     };
 
+    let pendingFrame = 0;
+    const scheduleMeasure = () => {
+      if (pendingFrame) return;
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0;
+        measure();
+      });
+    };
+
     measure();
-    root.addEventListener('scroll', measure, { passive: true });
-    const observer = new ResizeObserver(measure);
+    root.addEventListener('scroll', scheduleMeasure, { passive: true });
+    const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(root);
     observer.observe(rows);
     if (root.firstElementChild) observer.observe(root.firstElementChild);
     return () => {
-      root.removeEventListener('scroll', measure);
+      root.removeEventListener('scroll', scheduleMeasure);
       observer.disconnect();
+      if (pendingFrame) cancelAnimationFrame(pendingFrame);
     };
   }, [count, tracks, preserveScrollKey, revealRequest, revealTrackId, scrollTo]);
 

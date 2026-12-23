@@ -85,7 +85,7 @@ export function LocalView() {
     list: { items: allTracks, nextOffset: allTracks.length, hasMore: false, loadMore: async () => null },
     blocked: !player.playing || !data || Boolean(scanning),
     onFound: () => {
-      if (needle) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+      if (needle) setFilter('');
       setViewMode('list');
     },
   });
@@ -158,6 +158,7 @@ export function LocalView() {
           tracks={visibleTracks}
           loading={!data}
           formatByTrackId={formatByTrackId}
+          reveal={locator.reveal}
           emptyText="没有匹配的本地唱片"
         />
       ) : (

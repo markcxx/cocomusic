@@ -58,7 +58,7 @@ export function LocalPlaylistView({ id, title }: { id: string; title?: string })
     list: { items: tracks, nextOffset: tracks.length, hasMore: false, loadMore: async () => null },
     blocked: !playlist || !player.playing,
     onFound: () => {
-      if (filtering) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+      if (filtering) setFilter('');
       setViewMode('list');
     },
   });
@@ -135,6 +135,7 @@ export function LocalPlaylistView({ id, title }: { id: string; title?: string })
         <VinylCrateView
           tracks={visible}
           loading={!playlist}
+          reveal={locator.reveal}
           onPlayTrack={(track, mode) => (mode === 'list' ? player.playFromList(track, filtering ? visible : tracks) : play(track))}
           emptyText={filtering ? '没有匹配的唱片' : '歌单还是空的：在歌曲的「更多」菜单里选「添加到歌单」，或在播放列表里保存当前队列'}
         />

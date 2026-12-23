@@ -14,6 +14,7 @@ import { formatTime, usePlayer } from '@/components/player/player-store';
 import { IconButton, Menu } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { Track } from '@/types/music';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import styles from './TrackList.module.css';
 
 export type TrackRow = { track: Track; meta?: ReactNode; actions?: ReactNode };
@@ -62,7 +63,7 @@ export function TrackList({ rows, metaLabel, emptyText = '暂无歌曲', reveal,
               variants={!virtual && index < 40 ? riseItem : undefined}
               className={cn(styles.row, styles.song, index % 2 === 1 && styles.even, current && styles.current)}
               onContextMenu={event => { event.preventDefault(); setMenu({ track, point: { x: event.clientX, y: event.clientY } }); }}
-              onDoubleClick={() => player.playFromList(track, queue)}
+              onDoubleClick={() => { if (!window.getSelection()?.toString()) player.playFromList(track, queue); }}
             >
               <span role="cell" className={styles.index}>
                 {current && player.playing ? <Equalizer /> : <span className={styles.indexNumber}>{String(index + 1).padStart(2, '0')}</span>}
@@ -73,7 +74,10 @@ export function TrackList({ rows, metaLabel, emptyText = '暂无歌曲', reveal,
               <span role="cell" className={styles.identity}>
                 <Cover seed={track.coverSeed} src={track.cover} size={40} radius={6} />
                 <span className={styles.names}>
-                  <strong data-tooltip={track.title} data-tooltip-overflow>{track.title}</strong>
+                  <strong data-tooltip={track.title} data-tooltip-overflow>
+                    <span className={styles.titleText}>{track.title}</span>
+                    <TrackTitleCopy title={track.title} />
+                  </strong>
                   <span>
                     {track.localId && <HardDrive size={11} strokeWidth={1.8} className={styles.local} aria-label="本地文件" />}
                     <span data-tooltip={track.artist} data-tooltip-overflow>{track.artist}</span>

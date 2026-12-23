@@ -295,6 +295,10 @@
 }
 
 .inspectorTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1_5);
+  min-width: 0;
   margin: 2px 0 0;
   font-size: var(--fs-2xl);
   font-weight: 650;
@@ -306,12 +310,29 @@
   overflow: hidden;
 }
 
+.inspectorTitle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.inspectorTitle:hover [data-track-title-copy],
+.inspectorTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .inspectorArtist {
   font-size: var(--fs-md);
   color: var(--text-secondary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .inspectorActions {
@@ -403,6 +424,11 @@
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  width: 28px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .trackRowActive .trackIndex {
@@ -416,12 +442,26 @@
 }
 
 .trackTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   font-size: var(--fs-md);
   font-weight: 500;
   color: var(--text-strong);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.trackTitle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.trackTitle:hover [data-track-title-copy],
+.trackTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .trackRowActive .trackTitle {
@@ -435,6 +475,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .trackDuration {
@@ -742,12 +784,30 @@
 }
 
 .shelfTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0_5);
   font-size: var(--fs-md);
   font-weight: 550;
   color: var(--text-strong);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.shelfTitle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelfTitle:hover [data-track-title-copy],
+.shelfTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .shelfCellPlaying .shelfTitle {
@@ -760,6 +820,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ───────── Mode 2: Interactive Record Crate (唱片箱翻碟) ───────── */
