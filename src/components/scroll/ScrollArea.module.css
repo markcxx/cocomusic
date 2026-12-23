@@ -5,3 +5,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* Virtual song tables preserve their own row anchor during page appends and
+   prefix refreshes. Without this, Chromium can choose the loading sentinel as
+   a native anchor and move the whole viewport as the table grows. */
+.scroll:has([data-song-table]) {
+  overflow-anchor: none;
+}

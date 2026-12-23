@@ -47,7 +47,7 @@ export function StickyBar({ children, compactTitle, className }: { children: Rea
   return (
     <>
       <span ref={marker} className={styles.marker} aria-hidden />
-      <div className={cn(styles.bar, className)}>
+      <div className={cn(styles.bar, className)} data-sticky-bar>
         <motion.div className={styles.surface} style={{ opacity: surface }} aria-hidden />
         <motion.div className={styles.divider} style={{ opacity: surface }} aria-hidden />
         {compactTitle && (
