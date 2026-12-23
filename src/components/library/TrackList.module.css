@@ -1,5 +1,7 @@
 .table {
+  --song-row-height: 58px;
   width: 100%;
+  overflow-anchor: none;
 }
 
 .row {
@@ -17,12 +19,12 @@
 }
 
 .song {
-  height: 58px;
+  height: var(--song-row-height);
   border-radius: var(--radius-xl);
   transition: background-color 180ms ease, box-shadow 200ms ease;
 }
 
-.song:nth-child(even) {
+.even {
   background: var(--zebra);
 }
 
@@ -32,7 +34,7 @@
 }
 
 .current,
-.current:nth-child(even) {
+.current.even {
   background: rgba(var(--accent-rgb), 0.14);
 }
 
@@ -80,12 +82,35 @@
 }
 
 .names strong {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1_5);
   overflow: hidden;
   font-size: var(--fs-lg);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--text-strong);
+}
+
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.names strong:hover [data-track-title-copy],
+.names strong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.names strong:focus-within [data-track-title-copy] {
+  color: var(--accent-strong);
 }
 
 .current .names strong {
@@ -99,12 +124,16 @@
   min-width: 0;
   font-size: var(--fs-sm);
   color: var(--text-secondary);
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .names > span > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .local {

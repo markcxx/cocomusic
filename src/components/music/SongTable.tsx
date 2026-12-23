@@ -18,10 +18,12 @@ import { toCatalogTrack } from '@/lib/to-track';
 import { SOURCE_TAGS } from '@/server/music/ids';
 import type { Track } from '@/types/music';
 import { Equalizer } from './Equalizer';
-import { useSongWindow } from './use-song-window';
+import { TrackTitleCopy } from './TrackTitleCopy';
+import { useSongWindow, type SongReveal } from './use-song-window';
 import styles from './SongTable.module.css';
 
 type RowMenu = { track: Track; anchor?: HTMLButtonElement; point?: { x: number; y: number } };
+const EMPTY_TRACKS: Track[] = [];
 
 /**
  * Track list for collections and search: index (play on hover), cover + title,
@@ -31,7 +33,7 @@ type RowMenu = { track: Track; anchor?: HTMLButtonElement; point?: { x: number; 
  * `selection`, the index column becomes checkboxes and clicking a row toggles
  * it (shift-click selects a range).
  */
-export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover = true, showSource = false, loading = false, skeletonRows = 10, emptyText = '暂无歌曲', animateFrom = 0, selection, playlist, onRemoved, onPlayTrack }: {
+export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover = true, showSource = false, loading = false, skeletonRows = 10, emptyText = '暂无歌曲', animateFrom = 0, selection, playlist, onRemoved, onPlayTrack, reveal, preserveScrollKey }: {
   tracks: Track[];
   /** Number shown for the first row (for paged lists). */
   startIndex?: number;
@@ -54,6 +56,10 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
    * whole collection (not only the rows loaded so far).
    */
   onPlayTrack?: (track: Track, mode: 'play' | 'list') => void;
+  /** A new request reveals this complete, platform-prefixed Track.id once. */
+  reveal?: SongReveal;
+  /** Stable for refreshes; change on collection, sort or filter changes. */
+  preserveScrollKey?: string;
 }) {
   const player = usePlayer();
   const { navigate } = useNavigation();
@@ -63,11 +69,11 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
   const playInList = (track: Track) => onPlayTrack ? onPlayTrack(track, 'play') : player.play(track, tracks);
   // The right-click play command uses the collection queue. The button menu plays a single song.
   const { itemsFor, dialogs } = useTrackMenu(playlist, onRemoved, menu?.point ? playInList : undefined);
-  const { body, virtual, start, end } = useSongWindow(loading ? 0 : tracks.length);
+  const { body, virtual, start, end } = useSongWindow(loading ? EMPTY_TRACKS : tracks, { preserveScrollKey, reveal });
 
   if (loading) {
     return (
-      <div className={styles.table} aria-busy="true">
+      <div className={styles.table} data-song-table aria-busy="true">
         {Array.from({ length: skeletonRows }, (_, index) => <SkeletonBlock key={index} className={styles.skeleton} />)}
       </div>
     );
@@ -81,7 +87,7 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
   };
 
   return (
-    <div className={cn(styles.table, selecting && styles.selecting)} role="table" aria-rowcount={tracks.length + 1} aria-label={selecting ? '歌曲列表（多选中）' : '歌曲列表'}>
+    <div className={cn(styles.table, selecting && styles.selecting)} data-song-table role="table" aria-rowcount={tracks.length + 1} aria-label={selecting ? '歌曲列表（多选中）' : '歌曲列表'}>
       <div className={cn(styles.row, styles.head)} role="row" aria-rowindex={1}>
         <span role="columnheader" className={styles.index}>
           {selecting && selection
@@ -109,14 +115,18 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
           const checked = Boolean(selection?.isSelected(track.id));
           return (
             <div
-              key={`${track.id}:${index}`}
+              key={track.id}
+              data-track-id={track.id}
               role="row"
               aria-rowindex={index + 2}
               aria-selected={selecting ? checked : undefined}
               className={cn(styles.row, styles.song, index % 2 === 1 && styles.even, enter && styles.enter, current && styles.current, checked && styles.checked)}
               style={enter ? { animationDelay: `${(index - animateFrom) * 35}ms` } : undefined}
               onClick={event => onRowClick(event, track.id)}
-              onDoubleClick={() => { if (selecting) return; if (onPlayTrack) onPlayTrack(track, 'list'); else player.playFromList(track, tracks); }}
+              onDoubleClick={() => {
+                if (selecting || window.getSelection()?.toString()) return;
+                if (onPlayTrack) onPlayTrack(track, 'list'); else player.playFromList(track, tracks);
+              }}
               onContextMenu={event => {
                 if (selecting) return;
                 event.preventDefault();
@@ -139,7 +149,8 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
                 {showCover && <Cover seed={track.coverSeed} src={track.cover} size={40} radius={6} />}
                 <span className={styles.names}>
                   <strong data-tooltip={track.title} data-tooltip-overflow>
-                    {track.title}
+                    <span className={styles.titleText}>{track.title}</span>
+                    <TrackTitleCopy title={track.title} />
                     {track.vip && showVip && <em className={styles.vip}>VIP</em>}
                     {showSource && <em className={styles.tag}>{track.localId || !track.source ? '本地' : SOURCE_TAGS[track.source]}</em>}
                   </strong>
@@ -149,7 +160,10 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
                         <span key={`${artist.id}:${i}`}>
                           {i > 0 && ' / '}
                           {artist.id && artist.id !== '0'
-                            ? <button type="button" className={styles.artistLink} onClick={() => navigate({ name: 'artist', id: artist.id, source: track.source, title: artist.name })}>{artist.name}</button>
+                            ? <button type="button" className={styles.artistLink} onClick={() => {
+                              if (window.getSelection()?.toString()) return;
+                              navigate({ name: 'artist', id: artist.id, source: track.source, title: artist.name });
+                            }}>{artist.name}</button>
                             : artist.name}
                         </span>
                       ))

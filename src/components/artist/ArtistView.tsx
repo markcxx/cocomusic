@@ -7,8 +7,10 @@ import { ErrorState, SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
 import { fadeSwap } from '@/components/common/motion';
 import { Tabs } from '@/components/common/Tabs';
+import { useTrackLocator } from '@/components/collection/use-track-locator';
 import { useNavigation } from '@/components/layout/navigation';
 import { CardGrid } from '@/components/music/CardGrid';
+import { FloatingTrackLocator } from '@/components/music/FloatingTrackLocator';
 import { PlaylistCard } from '@/components/music/PlaylistCard';
 import { SongTable } from '@/components/music/SongTable';
 import { usePlayer } from '@/components/player/player-store';
@@ -17,6 +19,7 @@ import { Button, ListFooter, toast } from '@/components/ui';
 import { MvList } from '@/components/mv/MvGrid';
 import { catalogApi, mvApi, useCatalog, type CatalogAlbum, type CatalogSource, type CatalogTrack } from '@/lib/catalog-client';
 import { useInfiniteList, useReachEnd } from '@/lib/hooks';
+import { useSettings } from '@/lib/settings';
 import { toTrack } from '@/lib/to-track';
 import styles from './ArtistView.module.css';
 
@@ -24,24 +27,45 @@ const tabs = ['热门歌曲', '专辑', 'MV', '歌手简介'] as const;
 const MV_PAGE = 24;
 type Tab = (typeof tabs)[number];
 
-function Songs({ id, source }: { id: string; source?: CatalogSource }) {
+function Songs({ id, source }: { id: string; source: CatalogSource }) {
+  const player = usePlayer();
+  const scope = `artist-songs:${source}:${id}`;
   const load = useCallback((offset: number, signal: AbortSignal) => catalogApi.artistSongs(id, offset, 50, signal, source), [id, source]);
-  const list = useInfiniteList<CatalogTrack>(`artist-songs:${source ?? ''}:${id}`, load);
-  const tracks = useMemo(() => list.items.map(toTrack), [list.items]);
-  const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore]);
+  const list = useInfiniteList<CatalogTrack>(scope, load);
+  const readMore = list.loadMore;
+  const tracks = useMemo(() => {
+    const seen = new Set<string>();
+    return list.items.map(toTrack).filter(track => {
+      if (seen.has(track.id)) return false;
+      seen.add(track.id);
+      return true;
+    });
+  }, [list.items]);
+  const loadMore = useCallback(async () => {
+    const page = await readMore();
+    return page ? { ...page, items: page.items.map(toTrack) } : null;
+  }, [readMore]);
+  const locator = useTrackLocator({
+    scope, track: player.track,
+    list: { items: tracks, nextOffset: list.nextOffset, hasMore: list.hasMore, loadMore },
+    blocked: !player.playing || list.loading || list.refreshing,
+    onFound: () => undefined,
+  });
+  const sentinel = useReachEnd(() => { if (!locator.locating && !list.refreshing) void list.loadMore(); }, [list.items.length, list.hasMore, list.refreshing, locator.locating, scope]);
   if (list.error && !list.items.length) return <ErrorState message={list.error} onRetry={list.retry} />;
   return (
     <>
-      <SongTable tracks={tracks} loading={list.loading} animateFrom={Math.max(0, list.items.length - 50)} />
+      <FloatingTrackLocator onLocate={() => void locator.locate()} locating={locator.locating} disabled={list.loading || list.refreshing} available={!list.loading && (tracks.length > 0 || list.hasMore)} />
+      <SongTable tracks={tracks} loading={list.loading} animateFrom={Math.max(0, list.items.length - 50)} reveal={locator.reveal} preserveScrollKey={scope} />
       <div ref={sentinel}><ListFooter error={list.error} onRetry={list.retry} loading={list.loadingMore} done={!list.loading && !list.hasMore && list.items.length > 0} doneText={`共 ${list.items.length} 首`} /></div>
     </>
   );
 }
 
-function Albums({ id, source }: { id: string; source?: CatalogSource }) {
+function Albums({ id, source }: { id: string; source: CatalogSource }) {
   const { navigate } = useNavigation();
   const load = useCallback((offset: number, signal: AbortSignal) => catalogApi.artistAlbums(id, offset, 30, signal, source), [id, source]);
-  const list = useInfiniteList<CatalogAlbum>(`artist-albums:${source ?? ''}:${id}`, load);
+  const list = useInfiniteList<CatalogAlbum>(`artist-albums:${source}:${id}`, load);
   const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore]);
   if (list.error && !list.items.length) return <ErrorState message={list.error} onRetry={list.retry} />;
   const year = (ms?: number) => (ms ? new Date(ms).getFullYear() : '');
@@ -53,7 +77,7 @@ function Albums({ id, source }: { id: string; source?: CatalogSource }) {
             key={album.id}
             playlist={{ id: album.id, source: album.source, name: album.name, cover: album.cover, trackCount: album.trackCount }}
             subtitle={[year(album.publishTime), album.trackCount ? `${album.trackCount}首` : ''].filter(Boolean).join(' · ')}
-            onOpen={() => navigate({ name: 'album', id: album.id, source, title: album.name })}
+            onOpen={() => navigate({ name: 'album', id: album.id, source: album.source, title: album.name })}
           />
         ))}
       </CardGrid>
@@ -63,13 +87,13 @@ function Albums({ id, source }: { id: string; source?: CatalogSource }) {
   );
 }
 
-function Videos({ id, source, artist }: { id: string; source?: CatalogSource; artist?: string }) {
+function Videos({ id, source, artist }: { id: string; source: CatalogSource; artist?: string }) {
   const load = useCallback((offset: number, signal: AbortSignal) => mvApi.artist(id, offset, MV_PAGE, signal, source), [id, source]);
-  return <MvList listKey={`artist-mvs:${source ?? ''}:${id}`} load={load} pageSize={MV_PAGE} artist={artist} emptyText="平台暂未提供这位歌手的 MV" />;
+  return <MvList listKey={`artist-mvs:${source}:${id}`} load={load} pageSize={MV_PAGE} artist={artist} emptyText="平台暂未提供这位歌手的 MV" />;
 }
 
-function Biography({ id, source }: { id: string; source?: CatalogSource }) {
-  const info = useCatalog(signal => catalogApi.artistBiography(id, signal, source), `artist-biography:${source ?? ''}:${id}`);
+function Biography({ id, source }: { id: string; source: CatalogSource }) {
+  const info = useCatalog(signal => catalogApi.artistBiography(id, signal, source), `artist-biography:${source}:${id}`);
   if (info.error) return <ErrorState message={info.error} onRetry={info.retry} />;
   if (info.loading) return <div className={styles.biography} aria-busy="true"><SkeletonBlock className={styles.bioSkeleton} /><SkeletonBlock className={styles.bioSkeleton} /></div>;
   const biography = info.data;
@@ -84,7 +108,9 @@ function Biography({ id, source }: { id: string; source?: CatalogSource }) {
 export function ArtistView({ id, source, title }: { id: string; source?: CatalogSource; title?: string }) {
   const player = usePlayer();
   const { scrollY } = useScrollArea();
-  const info = useCatalog(signal => catalogApi.artist(id, signal, source), `artist:${source ?? ''}:${id}`);
+  const preferredSource = useSettings().catalogSource;
+  const resolvedSource = source ?? preferredSource;
+  const info = useCatalog(signal => catalogApi.artist(id, signal, resolvedSource), `artist:${resolvedSource}:${id}`);
   const [tab, setTab] = useState<Tab>('热门歌曲');
   const [busy, setBusy] = useState(false);
   const fade = useTransform(scrollY, [40, 240], [1, 0], { clamp: true });
@@ -96,7 +122,7 @@ export function ArtistView({ id, source, title }: { id: string; source?: Catalog
     if (busy) return;
     setBusy(true);
     try {
-      const page = await catalogApi.artistSongs(id, 0, 50, undefined, source);
+      const page = await catalogApi.artistSongs(id, 0, 50, undefined, resolvedSource);
       const queue = page.items.map(toTrack);
       if (!queue[0]) { toast.info('这位歌手暂时没有可播放的歌曲'); return; }
       if (enqueue) { player.enqueue(queue); toast.success(`已将 ${queue.length} 首歌曲加入播放队列`); }
@@ -140,10 +166,10 @@ export function ArtistView({ id, source, title }: { id: string; source?: Catalog
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} {...fadeSwap}>
-          {tab === '热门歌曲' ? <Songs id={id} source={source} />
-            : tab === '专辑' ? <Albums id={id} source={source} />
-              : tab === 'MV' ? <Videos id={id} source={source} artist={artist?.name ?? title} />
-                : <Biography id={id} source={source} />}
+          {tab === '热门歌曲' ? <Songs id={id} source={resolvedSource} />
+            : tab === '专辑' ? <Albums id={id} source={resolvedSource} />
+              : tab === 'MV' ? <Videos id={id} source={resolvedSource} artist={artist?.name ?? title} />
+                : <Biography id={id} source={resolvedSource} />}
         </motion.div>
       </AnimatePresence>
     </Page>

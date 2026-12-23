@@ -4,9 +4,11 @@ import { useCallback, useMemo } from 'react';
 import { FilterRow } from '@/components/common/FilterRow';
 import { ErrorState } from '@/components/common/AsyncState';
 import { Tabs } from '@/components/common/Tabs';
+import { useTrackLocator } from '@/components/collection/use-track-locator';
 import { useNavigation } from '@/components/layout/navigation';
 import { ArtistCard } from '@/components/music/ArtistCard';
 import { CardGrid } from '@/components/music/CardGrid';
+import { FloatingTrackLocator } from '@/components/music/FloatingTrackLocator';
 import { PlaylistCard } from '@/components/music/PlaylistCard';
 import { SongTable } from '@/components/music/SongTable';
 import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
@@ -50,13 +52,34 @@ export function SearchResultsView({ keyword, type, source: selectedSource }: Sea
     const result = type === 'mv'
       ? await mvApi.search(keyword, offset, limit, signal, source)
       : await catalogApi.search(keyword, type, offset, limit, signal, source);
-    return { items: result.items as Item[], total: result.total, hasMore: result.hasMore };
+    return { ...result, items: result.items as Item[] };
   }, [keyword, type, limit, source]);
-  const list = useInfiniteList(`${source}:${type}:${keyword}`, loadPage);
-  const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore, source, type]);
+  const scope = `search:${source}:${type}:${keyword}`;
+  const list = useInfiniteList(scope, loadPage);
+  const readMore = list.loadMore;
   const label = allTabs.find(tab => tab.type === type)!.label;
   const items = list.items;
-  const songs = useMemo(() => type === 'song' ? (items as CatalogTrack[]).map(toTrack) : [], [items, type]);
+  const songs = useMemo(() => {
+    if (type !== 'song') return [];
+    const seen = new Set<string>();
+    return (items as CatalogTrack[]).map(toTrack).filter(track => {
+      if (seen.has(track.id)) return false;
+      seen.add(track.id);
+      return true;
+    });
+  }, [items, type]);
+  const loadMoreSongs = useCallback(async () => {
+    if (type !== 'song') return null;
+    const page = await readMore();
+    return page ? { ...page, items: (page.items as CatalogTrack[]).map(toTrack) } : null;
+  }, [type, readMore]);
+  const locator = useTrackLocator({
+    scope, track: player.track,
+    list: { items: songs, nextOffset: list.nextOffset, hasMore: list.hasMore, loadMore: loadMoreSongs },
+    blocked: type !== 'song' || !player.playing || list.loading || list.refreshing,
+    onFound: () => undefined,
+  });
+  const sentinel = useReachEnd(() => { if (!locator.locating && !list.refreshing) void list.loadMore(); }, [list.items.length, list.hasMore, list.refreshing, locator.locating, scope]);
 
   const playCollection = async (kind: CollectionRef['kind'], id: string) => {
     try {
@@ -81,11 +104,12 @@ export function SearchResultsView({ keyword, type, source: selectedSource }: Sea
         if (isSource(next) && next !== source) replace({ name: 'search', keyword, type, source: next });
       }} />
       {type === 'song' && <BestMatch keyword={keyword} source={source} />}
+      <FloatingTrackLocator onLocate={() => void locator.locate()} locating={locator.locating} disabled={list.loading || list.refreshing} available={type === 'song' && !list.loading && (songs.length > 0 || list.hasMore)} />
 
       {list.error && !list.items.length ? <ErrorState message={list.error} onRetry={list.retry} /> : (
         <>
           {type === 'song' && (
-            <SongTable tracks={songs} loading={list.loading} animateFrom={Math.max(0, list.items.length - limit)} emptyText={`没有找到与“${keyword}”相关的歌曲`} />
+            <SongTable tracks={songs} loading={list.loading} animateFrom={Math.max(0, list.items.length - limit)} emptyText={`没有找到与“${keyword}”相关的歌曲`} reveal={locator.reveal} preserveScrollKey={scope} />
           )}
           {type === 'playlist' && (
             <CardGrid loading={list.loading}>

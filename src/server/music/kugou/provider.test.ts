@@ -358,10 +358,12 @@ test('concept favorites sort across cloud pages and refresh after liking a song'
   };
   const first = await orderedPage(0);
   assert.deepEqual(first.tracks.map(track => track.title), ['歌曲 300', '歌曲 299']);
+  assert.equal(first.nextOffset, 2);
   assert.equal(first.hasMore, true);
   assert.equal(first.info.trackCount, 301);
   const last = await orderedPage(300);
   assert.deepEqual(last.tracks.map(track => track.title), ['歌曲 0']);
+  assert.equal(last.nextOffset, 301);
   assert.equal(last.hasMore, false);
   assert.deepEqual(pages, [1, 2]);
 
@@ -394,12 +396,12 @@ test('public concept playlists use collection time by default and reverse the en
     const response = await GET(new NextRequest(`http://localhost/api/music/playlist?source=kugou-lite&id=${id}&offset=${offset}&limit=2&reverse=${Number(reverse)}`));
     assert.equal(response.status, 200);
     const page = await response.json() as import('../types').CollectionDetail;
-    return { titles: page.tracks.map(t => t.title), more: page.hasMore };
+    return { titles: page.tracks.map(t => t.title), more: page.hasMore, nextOffset: page.nextOffset };
   }
-  assert.deepEqual(await titles(0), { titles: ['song 301', 'song 299'], more: true });
-  assert.deepEqual(await titles(300), { titles: ['song 4', 'song 2'], more: false });
-  assert.deepEqual(await titles(0, true), { titles: ['song 2', 'song 4'], more: true });
-  assert.deepEqual(await titles(300, true), { titles: ['song 299', 'song 301'], more: false });
+  assert.deepEqual(await titles(0), { titles: ['song 301', 'song 299'], more: true, nextOffset: 2 });
+  assert.deepEqual(await titles(300), { titles: ['song 4', 'song 2'], more: false, nextOffset: 302 });
+  assert.deepEqual(await titles(0, true), { titles: ['song 2', 'song 4'], more: true, nextOffset: 2 });
+  assert.deepEqual(await titles(300, true), { titles: ['song 299', 'song 301'], more: false, nextOffset: 302 });
   assert.deepEqual(offsets, [0, 300]);
 });
 

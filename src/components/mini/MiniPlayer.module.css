@@ -224,11 +224,34 @@
 }
 
 .meta strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   overflow: hidden;
   font-size: var(--fs-lg);
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-app-region: no-drag;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.titleText {
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.meta strong:hover [data-track-title-copy],
+.meta strong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+  color: #d7c7ff;
 }
 
 .ticker {

@@ -1,0 +1,32 @@
+.copy {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.copy:hover {
+  color: var(--accent-strong);
+}
+
+.copy:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  color: var(--accent-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy { transition: none; }
+}

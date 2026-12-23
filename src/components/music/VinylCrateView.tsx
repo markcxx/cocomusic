@@ -7,11 +7,13 @@ import { SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
 import { useNavigation } from '@/components/layout/navigation';
 import { Equalizer } from '@/components/music/Equalizer';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { formatTime, usePlayer } from '@/components/player/player-store';
 import { Button, IconButton, toast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { hslToRgb, rgbTriplet } from '@/lib/color';
 import { useSettings } from '@/lib/settings';
+import type { SongReveal } from '@/components/music/use-song-window';
 import type { Track } from '@/types/music';
 import {
   buildCrateRecords,
@@ -67,6 +69,7 @@ export function VinylCrateView({
   loading = false,
   formatByTrackId,
   onPlayTrack,
+  reveal,
   emptyText = '暂无唱片可展示',
 }: {
   tracks: Track[];
@@ -75,6 +78,7 @@ export function VinylCrateView({
   formatByTrackId?: ReadonlyMap<string, string>;
   /** Custom playback callback (falls back to replacing queue with the record's tracks). */
   onPlayTrack?: (track: Track, mode: 'play' | 'list') => void;
+  reveal?: SongReveal;
   emptyText?: string;
 }) {
   const player = usePlayer();
@@ -89,6 +93,8 @@ export function VinylCrateView({
   const [samples, setSamples] = useState<Map<string, CrateColorSample>>(() => new Map());
 
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const crateWorkspaceRef = useRef<HTMLDivElement>(null);
+  const consumedReveal = useRef<number | undefined>(undefined);
   const wheelAccum = useRef(0);
   const wheelReset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -158,17 +164,33 @@ export function VinylCrateView({
     [rawRecords, sortMode, samples],
   );
 
+  useEffect(() => {
+    if (!reveal || consumedReveal.current === reveal.request) return;
+    const recordIndex = records.findIndex(record => record.tracks.some(item => item.id === reveal.trackId));
+    if (recordIndex < 0) return;
+    let revealFrame = 0;
+    let scrollFrame = 0;
+    revealFrame = requestAnimationFrame(() => {
+      consumedReveal.current = reveal.request;
+      if (layoutMode === 'crate') setCrateIndex(recordIndex);
+      else setSelectedId(records[recordIndex].id);
+      scrollFrame = requestAnimationFrame(() => {
+        const target = layoutMode === 'crate' ? crateWorkspaceRef.current : inspectorRef.current;
+        target?.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(revealFrame);
+      if (scrollFrame) cancelAnimationFrame(scrollFrame);
+    };
+  }, [reveal, records, layoutMode]);
+
   // Find which record owns the currently playing track.
   const activeRecordId = useMemo(() => {
     const currentId = player.track.id;
     if (!currentId) return null;
     return records.find(record => record.tracks.some(item => item.id === currentId))?.id ?? null;
   }, [records, player.track.id]);
-
-  const playingRecord = useMemo(
-    () => (activeRecordId ? records.find(r => r.id === activeRecordId) ?? null : null),
-    [records, activeRecordId],
-  );
 
   const selectedIndex = useMemo(
     () => (selectedId ? records.findIndex(r => r.id === selectedId) : -1),
@@ -225,20 +247,6 @@ export function VinylCrateView({
       return next;
     });
   }, [reduceMotion]);
-
-  const locatePlaying = useCallback(() => {
-    if (!playingRecord) return;
-    const idx = records.findIndex(r => r.id === playingRecord.id);
-    if (idx < 0) return;
-    if (layoutMode === 'crate') {
-      setCrateIndex(idx);
-    } else {
-      setSelectedId(playingRecord.id);
-      requestAnimationFrame(() => {
-        inspectorRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
-      });
-    }
-  }, [layoutMode, playingRecord, records, reduceMotion]);
 
   const stepCrate = useCallback((delta: number) => {
     if (!records.length) return;
@@ -316,21 +324,20 @@ export function VinylCrateView({
       const current = item.id === player.track.id;
       const spinning = current && player.playing;
       return (
-        <button
+        <div
           key={item.id}
-          type="button"
           className={cn(styles.trackRow, current && styles.trackRowActive)}
-          onClick={() => playRecord(record, item)}
+          onDoubleClick={() => { if (!window.getSelection()?.toString()) playRecord(record, item); }}
         >
-          <span className={styles.trackIndex}>
+          <button type="button" className={styles.trackIndex} onClick={() => playRecord(record, item)} aria-label={`播放${item.title} - ${item.artist}`} aria-current={current || undefined}>
             {spinning ? <Equalizer /> : String(idx + 1).padStart(2, '0')}
-          </span>
+          </button>
           <span className={styles.trackNames}>
-            <span className={styles.trackTitle}>{item.title}</span>
+            <span className={styles.trackTitle}><span>{item.title}</span><TrackTitleCopy title={item.title} /></span>
             <span className={styles.trackArtist}>{item.artist}</span>
           </span>
           <span className={styles.trackDuration}>{item.duration ? formatTime(item.duration) : ''}</span>
-        </button>
+        </div>
       );
     })
   );
@@ -345,12 +352,6 @@ export function VinylCrateView({
           </span>
           <span className={styles.dot} aria-hidden>·</span>
           <span>{tracks.length} 首曲目</span>
-          {playingRecord && (
-            <button type="button" className={styles.nowBadge} onClick={locatePlaying} title="定位当前正在旋转的唱片">
-              {player.playing ? <Equalizer /> : <Disc3 size={12} strokeWidth={2} />}
-              <span>{playingRecord.title}</span>
-            </button>
-          )}
         </div>
 
         <div className={styles.controls}>
@@ -475,7 +476,7 @@ export function VinylCrateView({
                               <span className={styles.metaMuted}>{formatRecordDuration(selectedRecord.totalDuration)}</span>
                             )}
                           </div>
-                          <h3 className={styles.inspectorTitle}>{selectedRecord.title}</h3>
+                          <h3 className={styles.inspectorTitle}><span>{selectedRecord.title}</span></h3>
                           <span className={styles.inspectorArtist}>{selectedRecord.artist}</span>
                           <div className={styles.inspectorActions}>
                             <Button
@@ -625,7 +626,7 @@ export function VinylCrateView({
         const focusedPlaying = focusedCrateRecord.id === activeRecordId && player.playing;
         const focusedGlow = recordGlowRgb(focusedCrateRecord, samples);
         return (
-          <div className={styles.crateWorkspace}>
+          <div className={styles.crateWorkspace} ref={crateWorkspaceRef}>
             <div
               className={styles.crateBox}
               style={{ '--record-glow': focusedGlow } as CSSProperties}
@@ -689,7 +690,6 @@ export function VinylCrateView({
                   <span className={styles.crateCounter}>
                     {String(safeCrateIndex + 1).padStart(2, '0')} / {String(records.length).padStart(2, '0')}
                   </span>
-                  <span className={styles.crateHint}>滚轮或 ← → 翻碟 · 点击中央封套落针播放</span>
                 </div>
                 <div className={styles.crateArrows}>
                   <IconButton label="上一张" size="sm" disabled={safeCrateIndex <= 0} onClick={() => stepCrate(-1)}>
