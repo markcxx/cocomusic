@@ -1,15 +1,17 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { HardDrive, Play } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { HardDrive, MoreHorizontal, Play } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { LikeButton } from '@/components/account/LikeButton';
-import { TrackMenuButton } from '@/components/account/TrackMenuButton';
+import { useTrackMenu } from '@/components/account/TrackMenuButton';
 import { Cover } from '@/components/common/Cover';
 import { riseItem, staggerList } from '@/components/common/motion';
 import { useNavigation } from '@/components/layout/navigation';
 import { Equalizer } from '@/components/music/Equalizer';
+import { useSongWindow, type SongReveal } from '@/components/music/use-song-window';
 import { formatTime, usePlayer } from '@/components/player/player-store';
+import { IconButton, Menu } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { Track } from '@/types/music';
 import styles from './TrackList.module.css';
@@ -22,29 +24,44 @@ export type TrackRow = { track: Track; meta?: ReactNode; actions?: ReactNode };
  * a 本地歌单 — local files included). Double-click plays with the whole list as
  * the queue.
  */
-export function TrackList({ rows, metaLabel, emptyText = '暂无歌曲' }: { rows: TrackRow[]; metaLabel?: string; emptyText?: ReactNode }) {
+export function TrackList({ rows, metaLabel, emptyText = '暂无歌曲', reveal, preserveScrollKey }: { rows: TrackRow[]; metaLabel?: string; emptyText?: ReactNode; reveal?: SongReveal; preserveScrollKey?: string }) {
   const player = usePlayer();
   const { navigate } = useNavigation();
-  const queue = rows.map(row => row.track);
+  const queue = useMemo(() => rows.map(row => row.track), [rows]);
+  const [menu, setMenu] = useState<{ track: Track; anchor?: HTMLButtonElement; point?: { x: number; y: number } } | null>(null);
+  // Right-click plays the displayed queue; the button menu retains single-song playback.
+  const { itemsFor, dialogs } = useTrackMenu(undefined, undefined, menu?.point ? track => player.play(track, queue) : undefined);
+  const { body, virtual, start, end } = useSongWindow(queue, { preserveScrollKey, reveal });
   if (!rows.length) return <div className={styles.empty}>{emptyText}</div>;
   return (
-    <div className={styles.table} role="table" aria-label="歌曲列表">
-      <div className={cn(styles.row, styles.head)} role="row">
+    <div className={styles.table} data-song-table role="table" aria-rowcount={rows.length + 1} aria-label="歌曲列表">
+      <div className={cn(styles.row, styles.head)} role="row" aria-rowindex={1}>
         <span role="columnheader" className={styles.index}>#</span>
         <span role="columnheader">歌曲</span>
         <span role="columnheader">{metaLabel ?? '专辑'}</span>
         <span role="columnheader" className={styles.duration}>时长</span>
         <span role="columnheader" aria-label="操作" />
       </div>
-      <motion.div variants={staggerList} initial="hidden" animate="show">
-        {rows.map(({ track, meta, actions }, index) => {
+      <motion.div
+        ref={body}
+        role="rowgroup"
+        variants={virtual ? undefined : staggerList}
+        initial={virtual ? false : 'hidden'}
+        animate="show"
+        style={virtual ? { height: 'calc(var(--song-row-height) * ' + rows.length + ')', paddingTop: 'calc(var(--song-row-height) * ' + start + ')' } : undefined}
+      >
+        {rows.slice(start, end).map(({ track, meta, actions }, offset) => {
+          const index = start + offset;
           const current = player.track.id === track.id;
           return (
             <motion.div
               key={track.id}
+              data-track-id={track.id}
               role="row"
-              variants={index < 40 ? riseItem : undefined}
-              className={cn(styles.row, styles.song, current && styles.current)}
+              aria-rowindex={index + 2}
+              variants={!virtual && index < 40 ? riseItem : undefined}
+              className={cn(styles.row, styles.song, index % 2 === 1 && styles.even, current && styles.current)}
+              onContextMenu={event => { event.preventDefault(); setMenu({ track, point: { x: event.clientX, y: event.clientY } }); }}
               onDoubleClick={() => player.playFromList(track, queue)}
             >
               <span role="cell" className={styles.index}>
@@ -72,12 +89,17 @@ export function TrackList({ rows, metaLabel, emptyText = '暂无歌曲' }: { row
               <span role="cell" className={styles.actions}>
                 {track.songId && <LikeButton songId={track.songId} title={track.title} source={track.source} />}
                 {actions}
-                <TrackMenuButton track={track} />
+                <IconButton label="更多操作" size="sm" tone="muted" onClick={event => {
+                  const anchor = event.currentTarget;
+                  setMenu(previous => previous?.anchor === anchor ? null : { track, anchor });
+                }}><MoreHorizontal size={16} strokeWidth={1.4} /></IconButton>
               </span>
             </motion.div>
           );
         })}
       </motion.div>
+      <Menu open={Boolean(menu)} anchor={menu?.anchor ?? null} point={menu?.point} items={menu ? itemsFor(menu.track) : []} onClose={() => setMenu(null)} align={menu?.anchor ? 'end' : 'start'} />
+      {dialogs}
     </div>
   );
 }

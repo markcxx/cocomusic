@@ -75,8 +75,11 @@ export const neteaseAccount: AccountProvider = {
   },
 
   async logout() {
+    const before = session.get('netease');
     await neteaseRequest('/logout').catch(() => undefined);
-    session.clear('netease');
+    // A new login may complete while the upstream logout is in flight. Only
+    // clear the session that initiated this request.
+    if (before) session.clear('netease', { expectedSavedAt: before.savedAt });
   },
 
   async likedIds() {

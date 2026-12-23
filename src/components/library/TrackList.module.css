@@ -1,5 +1,7 @@
 .table {
+  --song-row-height: 58px;
   width: 100%;
+  overflow-anchor: none;
 }
 
 .row {
@@ -17,12 +19,12 @@
 }
 
 .song {
-  height: 58px;
+  height: var(--song-row-height);
   border-radius: var(--radius-xl);
   transition: background-color 180ms ease, box-shadow 200ms ease;
 }
 
-.song:nth-child(even) {
+.even {
   background: var(--zebra);
 }
 
@@ -32,7 +34,7 @@
 }
 
 .current,
-.current:nth-child(even) {
+.current.even {
   background: rgba(var(--accent-rgb), 0.14);
 }
 

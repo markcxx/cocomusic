@@ -122,6 +122,8 @@ export interface CollectionDetail {
   info: CollectionInfo;
   tracks: CatalogTrack[];
   offset: number;
+  /** Offset to request next; unavailable tracks can still consume upstream slots. */
+  nextOffset?: number;
   hasMore: boolean;
 }
 

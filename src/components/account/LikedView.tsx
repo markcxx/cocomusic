@@ -10,7 +10,7 @@ import styles from './LikedView.module.css';
 
 /** 我喜欢: the account's 我喜欢的音乐 playlist, or a login prompt. */
 export function LikedView() {
-  const { profile, likedPlaylist, likesRevision, openLogin } = useAccount();
+  const { profile, likedPlaylist, openLogin } = useAccount();
 
   if (profile === undefined || (profile && !likedPlaylist)) {
     return <Page><div className={styles.gate}><Spinner size={22} /></div></Page>;
@@ -29,14 +29,13 @@ export function LikedView() {
       </Page>
     );
   }
-  const refreshOnLike = likedPlaylist.source === 'kugou-lite' || likedPlaylist.source === 'qq';
   return (
     <CollectionView
       kind="playlist"
       id={likedPlaylist.id}
       source={likedPlaylist.source}
       title="我喜欢的音乐"
-      revision={refreshOnLike ? likesRevision : undefined}
+      favorites
     />
   );
 }
