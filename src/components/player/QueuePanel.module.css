@@ -59,6 +59,18 @@
   list-style: none;
 }
 
+.reorderItem {
+  flex: 0 0 52px;
+  width: 100%;
+  height: 52px;
+  min-width: 0;
+}
+
+.dragging {
+  z-index: 2;
+  pointer-events: none;
+}
+
 .row {
   position: relative;
   display: flex;
@@ -94,7 +106,8 @@
   transition: opacity 140ms ease;
 }
 
-.row:hover .grip {
+.row:hover .grip,
+.row:focus-within .grip {
   opacity: 1;
 }
 
@@ -120,6 +133,10 @@
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .thumbEq {
@@ -140,11 +157,32 @@
   min-width: 0;
 }
 
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0_5);
+  min-width: 0;
+}
+
+.titleAction {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
 .names strong,
-.names span {
+.artist {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .names strong {
@@ -157,12 +195,25 @@
   color: var(--accent-strong);
 }
 
-.names span {
+.titleAction:hover strong,
+.titleAction:focus-visible strong {
+  color: var(--accent-strong);
+}
+
+.artist {
   display: flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
+}
+
+.titleLine:hover [data-track-title-copy],
+.titleLine:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .localMark {

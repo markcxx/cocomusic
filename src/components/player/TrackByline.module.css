@@ -10,6 +10,8 @@
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .sourceSlot {

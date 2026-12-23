@@ -15,9 +15,22 @@ const LEAD_SECONDS = 0.25;
  * 居中布局's lyrics: at most two lines under the artwork, the current line
  * bright and the next one dimmed. Each change slides the pair up.
  */
-export function LyricsDuo() {
+export function LyricsDuo({ visible = true }: { visible?: boolean }) {
   const { track, trial } = usePlayer();
   const lyrics = useTrackLyrics(track);
+  // Keep the lyrics resource mounted while the comments/cover-flow page hides
+  // the stage. Only the live content subscribes to playback position; this
+  // prevents a hidden centred layout from waking on every audio frame.
+  return visible
+    ? <LyricsDuoContent key={`${track.source ?? ''}:${track.id}`} track={track} trial={trial} lyrics={lyrics} />
+    : <div className={styles.duo} aria-hidden />;
+}
+
+function LyricsDuoContent({ track, trial, lyrics }: {
+  track: ReturnType<typeof usePlayer>['track'];
+  trial: ReturnType<typeof usePlayer>['trial'];
+  lyrics: ReturnType<typeof useTrackLyrics>;
+}) {
   const position = usePlaybackPosition();
   const prefs = useSettings();
   const lines = useMemo(() => lyrics.data?.lines ?? [], [lyrics.data]);

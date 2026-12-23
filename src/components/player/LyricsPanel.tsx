@@ -78,10 +78,19 @@ const LineList = memo(function LineList({ lines, active, targeted, chorusStartIn
  * line so the listener can audition timestamps and jump with one click.
  */
 /** `centered` forces centred lines (歌词 layout) regardless of 设置 › 歌词页 › 对齐. */
-export function LyricsPanel({ centered = false }: { centered?: boolean }) {
+export function LyricsPanel({ centered = false, visible = true }: { centered?: boolean; visible?: boolean }) {
+  const { track } = usePlayer();
+  const lyrics = useTrackLyrics(track);
+  // Keep the loaded resource while comments/cover flow hide the stage. Only
+  // the visible content subscribes to playback position and owns scroll effects.
+  return visible
+    ? <LyricsPanelContent key={`${track.source ?? ''}:${track.id}`} centered={centered} lyrics={lyrics} />
+    : <div className={styles.panelWrap} aria-hidden />;
+}
+
+function LyricsPanelContent({ centered, lyrics }: { centered: boolean; lyrics: ReturnType<typeof useTrackLyrics> }) {
   const { track, duration, trial, chorus, playing, seek, togglePlay } = usePlayer();
   const songId = track.localId ?? track.songId;
-  const lyrics = useTrackLyrics(track);
   const position = usePlaybackPosition();
   const offset = trial?.start ?? 0;
   const lines = useMemo(() => lyrics.data?.lines ?? [], [lyrics.data]);
