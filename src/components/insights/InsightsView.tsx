@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetState
 import { Cover } from '@/components/common/Cover';
 import { Tabs } from '@/components/common/Tabs';
 import { AnnualReportModal } from '@/components/library/AnnualReportModal';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { usePlayer } from '@/components/player/player-store';
 import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
 import { Button, Spinner } from '@/components/ui';
@@ -927,25 +928,26 @@ export function InsightsView() {
               {summary.topTracks.map((item, idx) => {
                 const max = Math.max(1, summary.topTracks[0]?.count ?? 1);
                 return (
-                  <button
+                  <div
                     key={item.trackId}
-                    type="button"
                     className={cn(styles.openRow, styles.openRowClickable)}
-                    disabled={!item.track}
-                    onClick={() => { if (item.track) player.play(item.track); }}
                   >
                     <span className={styles.openBar} style={{ width: `${Math.round((item.count / max) * 100)}%` }} aria-hidden />
                     <span className={cn(styles.openNum, idx < 3 && styles.openNumTop)}>{String(idx + 1).padStart(2, '0')}</span>
                     <span className={styles.openCoverWrap}>
-                      <Cover src={item.cover} seed={item.title} size={34} radius={6} />
-                      {item.track && <span className={styles.openPlay}><Play size={11} fill="currentColor" strokeWidth={0} /></span>}
+                      {item.track ? (
+                        <button type="button" className={styles.openCoverButton} onClick={() => player.play(item.track!)} aria-label={`播放${item.title}`}>
+                          <Cover src={item.cover} seed={item.title} size={34} radius={6} />
+                          <span className={styles.openPlay}><Play size={11} fill="currentColor" strokeWidth={0} /></span>
+                        </button>
+                      ) : <Cover src={item.cover} seed={item.title} size={34} radius={6} />}
                     </span>
                     <span className={styles.openMeta}>
-                      <strong>{item.title}</strong>
+                      <strong><span className={styles.openTitleText}>{item.title}</span><TrackTitleCopy title={item.title} /></strong>
                       <small>{item.artist}</small>
                     </span>
                     <span className={styles.openVal}>{item.count} 次</span>
-                  </button>
+                  </div>
                 );
               })}
             </div>

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { BarChart3, Clock3, Disc3, Mic2, Play, RefreshCw, TrendingUp, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { usePlayer } from '@/components/player/player-store';
 import { Button, Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -638,7 +639,8 @@ export function PlatformAnnualSection({
                 <div className={styles.kpiItem}>
                   <span className={styles.kpiLabel}>年度最常听单曲</span>
                   <strong className={styles.kpiSong} title={qqTopTracks[0]?.track.title}>
-                    {qqTopTracks[0]?.track.title ?? '—'}
+                    <span>{qqTopTracks[0]?.track.title ?? '—'}</span>
+                    {qqTopTracks[0] && <TrackTitleCopy title={qqTopTracks[0].track.title} />}
                   </strong>
                   <span className={styles.kpiSub}>
                     {qqTopTracks[0] ? `${qqTopTracks[0].track.artist} · 播放 ${qqTopTracks[0].listenCount} 次` : '官方年度排行'}
@@ -805,11 +807,10 @@ export function PlatformAnnualSection({
                         const max = Math.max(1, neteaseRankTracks[0]?.playCount ?? neteaseRankTracks[0]?.score ?? 1);
                         const playable = toTrack(entry.track);
                         return (
-                          <button
+                          <div
                             key={`${entry.track.id}:${idx}`}
-                            type="button"
                             className={styles.trackRow}
-                            onClick={() => player.play(playable, neteaseRankTracks.map(item => toTrack(item.track)))}
+                            onDoubleClick={() => { if (!window.getSelection()?.toString()) player.play(playable, neteaseRankTracks.map(item => toTrack(item.track))); }}
                           >
                             <span
                               className={cn(styles.trackBar, styles.trackBarNetease)}
@@ -820,13 +821,13 @@ export function PlatformAnnualSection({
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             <span className={styles.trackCoverWrap}>
-                              <Cover src={entry.track.cover} seed={entry.track.title} size={40} radius={7} />
-                              <span className={styles.trackPlayIcon} aria-hidden>
-                                <Play size={13} fill="currentColor" strokeWidth={0} />
-                              </span>
+                              <button type="button" className={styles.trackCoverButton} onClick={() => player.play(playable, neteaseRankTracks.map(item => toTrack(item.track)))} aria-label={`播放${entry.track.title}`}>
+                                <Cover src={entry.track.cover} seed={entry.track.title} size={40} radius={7} />
+                                <span className={styles.trackPlayIcon} aria-hidden><Play size={13} fill="currentColor" strokeWidth={0} /></span>
+                              </button>
                             </span>
                             <span className={styles.trackMeta}>
-                              <strong>{entry.track.title}</strong>
+                              <strong><span className={styles.trackTitleText}>{entry.track.title}</span><TrackTitleCopy title={entry.track.title} /></strong>
                               <small>{entry.track.artist}{entry.track.album ? ` · ${entry.track.album}` : ''}</small>
                             </span>
                             <span className={styles.trackCount}>
@@ -836,7 +837,7 @@ export function PlatformAnnualSection({
                                   ? `热度 ${entry.score}`
                                   : ''}
                             </span>
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -960,11 +961,10 @@ export function PlatformAnnualSection({
                       const max = Math.max(1, qqTopTracks[0]?.listenCount ?? 1);
                       const playable = toTrack(entry.track);
                       return (
-                        <button
+                        <div
                           key={`${entry.track.id}:${idx}`}
-                          type="button"
                           className={styles.trackRow}
-                          onClick={() => player.play(playable, qqTopTracks.map(item => toTrack(item.track)))}
+                          onDoubleClick={() => { if (!window.getSelection()?.toString()) player.play(playable, qqTopTracks.map(item => toTrack(item.track))); }}
                         >
                           <span
                             className={styles.trackBar}
@@ -975,19 +975,19 @@ export function PlatformAnnualSection({
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           <span className={styles.trackCoverWrap}>
-                            <Cover src={entry.track.cover} seed={entry.track.title} size={40} radius={7} />
-                            <span className={styles.trackPlayIcon} aria-hidden>
-                              <Play size={13} fill="currentColor" strokeWidth={0} />
-                            </span>
+                            <button type="button" className={styles.trackCoverButton} onClick={() => player.play(playable, qqTopTracks.map(item => toTrack(item.track)))} aria-label={`播放${entry.track.title}`}>
+                              <Cover src={entry.track.cover} seed={entry.track.title} size={40} radius={7} />
+                              <span className={styles.trackPlayIcon} aria-hidden><Play size={13} fill="currentColor" strokeWidth={0} /></span>
+                            </button>
                           </span>
                           <span className={styles.trackMeta}>
-                            <strong>{entry.track.title}</strong>
+                            <strong><span className={styles.trackTitleText}>{entry.track.title}</span><TrackTitleCopy title={entry.track.title} /></strong>
                             <small>{entry.track.artist}{entry.track.album ? ` · ${entry.track.album}` : ''}</small>
                           </span>
                           <span className={styles.trackCount}>
                             {entry.listenCount} 次
                           </span>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>

@@ -1,29 +1,37 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import { useLayoutEffect } from 'react';
-import { LikedView } from '@/components/account/LikedView';
-import { ArtistsView } from '@/components/artist/ArtistsView';
-import { ArtistView } from '@/components/artist/ArtistView';
-import { ChartsView } from '@/components/charts/ChartsView';
-import { CommentsView } from '@/components/comments/CommentsView';
-import { DownloadsView } from '@/components/downloads/DownloadsView';
-import { InsightsView } from '@/components/insights/InsightsView';
-import { MvDiscoverView } from '@/components/mv/MvDiscoverView';
-import { MvView } from '@/components/mv/MvView';
-import { LocalView } from '@/components/library/LocalView';
-import { RecentView } from '@/components/library/RecentView';
+import { SkeletonBlock } from '@/components/common/AsyncState';
 import { easeOut } from '@/components/common/motion';
-import { CollectionView } from '@/components/collection/CollectionView';
-import { DiscoverView } from '@/components/discover/DiscoverView';
 import { DailySongs } from '@/components/home/DailySongs';
 import { HomeView } from '@/components/home/HomeView';
 import { AppShell } from '@/components/layout/AppShell';
 import { useNavigation, type Route } from '@/components/layout/navigation';
 import { useScrollArea } from '@/components/scroll';
-import { LocalPlaylistView } from '@/components/playlists/LocalPlaylistView';
-import { SearchResultsView } from '@/components/search/SearchResultsView';
-import { SettingsView } from '@/components/settings/SettingsView';
+
+/** Route-only views should not be parsed with the home screen at app startup. */
+function ViewLoading() {
+  return <div className="routeViewLoading" aria-busy="true"><SkeletonBlock /><SkeletonBlock /><SkeletonBlock /></div>;
+}
+
+const LikedView = dynamic(() => import('@/components/account/LikedView').then(module => module.LikedView), { loading: ViewLoading });
+const ArtistsView = dynamic(() => import('@/components/artist/ArtistsView').then(module => module.ArtistsView), { loading: ViewLoading });
+const ArtistView = dynamic(() => import('@/components/artist/ArtistView').then(module => module.ArtistView), { loading: ViewLoading });
+const ChartsView = dynamic(() => import('@/components/charts/ChartsView').then(module => module.ChartsView), { loading: ViewLoading });
+const CommentsView = dynamic(() => import('@/components/comments/CommentsView').then(module => module.CommentsView), { loading: ViewLoading });
+const DownloadsView = dynamic(() => import('@/components/downloads/DownloadsView').then(module => module.DownloadsView), { loading: ViewLoading });
+const InsightsView = dynamic(() => import('@/components/insights/InsightsView').then(module => module.InsightsView), { loading: ViewLoading });
+const MvDiscoverView = dynamic(() => import('@/components/mv/MvDiscoverView').then(module => module.MvDiscoverView), { loading: ViewLoading });
+const MvView = dynamic(() => import('@/components/mv/MvView').then(module => module.MvView), { loading: ViewLoading });
+const LocalView = dynamic(() => import('@/components/library/LocalView').then(module => module.LocalView), { loading: ViewLoading });
+const RecentView = dynamic(() => import('@/components/library/RecentView').then(module => module.RecentView), { loading: ViewLoading });
+const CollectionView = dynamic(() => import('@/components/collection/CollectionView').then(module => module.CollectionView), { loading: ViewLoading });
+const DiscoverView = dynamic(() => import('@/components/discover/DiscoverView').then(module => module.DiscoverView), { loading: ViewLoading });
+const LocalPlaylistView = dynamic(() => import('@/components/playlists/LocalPlaylistView').then(module => module.LocalPlaylistView), { loading: ViewLoading });
+const SearchResultsView = dynamic(() => import('@/components/search/SearchResultsView').then(module => module.SearchResultsView), { loading: ViewLoading });
+const SettingsView = dynamic(() => import('@/components/settings/SettingsView').then(module => module.SettingsView), { loading: ViewLoading });
 
 function View({ route }: { route: Route }) {
   switch (route.name) {
@@ -69,18 +77,15 @@ function ScrollRestorer({ top }: { top: number }) {
 function CurrentView() {
   const { route, entryKey, restoreScrollTop } = useNavigation();
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={entryKey}
-        initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
-        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-        exit={{ opacity: 0, y: -8, filter: 'blur(2px)' }}
-        transition={{ duration: 0.26, ease: easeOut }}
-      >
-        <ScrollRestorer top={restoreScrollTop} />
-        <View route={route} />
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={entryKey}
+      initial={{ opacity: 0, y: 5 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.14, ease: easeOut }}
+    >
+      <ScrollRestorer top={restoreScrollTop} />
+      <View route={route} />
+    </motion.div>
   );
 }
 

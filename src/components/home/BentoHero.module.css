@@ -411,7 +411,7 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  height: 30px;
+  height: 38px;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
@@ -422,17 +422,23 @@
   transition: background-color 150ms ease, transform 180ms ease;
 }
 
-.deckRow:hover {
-  background: rgba(var(--accent-rgb), 0.13);
-  transform: translateX(2px);
-}
-
 .deckRank {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  cursor: pointer;
+}
+
+.deckRow:hover {
+  background: rgba(var(--accent-rgb), 0.13);
+  transform: translateX(2px);
 }
 
 .deckRowCurrent .deckRank,
@@ -441,17 +447,65 @@
 }
 
 .deckSong {
+  position: relative;
+  display: block;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+.deckSongPlay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 24px 0 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
 .deckSong strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0_5);
+  min-width: 0;
   font-weight: 550;
   color: var(--text-strong);
 }
 
-.deckSong span {
+.deckSongTitle {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.deckSongCopy {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.deckBody,
+.deckTracks,
+.deckTracks > li,
+.deckRow,
+.deckSong,
+.deckSongPlay,
+.deckSong strong,
+.deckSongTitle,
+.deckSongTitle > span { user-select: text; -webkit-user-select: text; }
+.deckSongTitle > span { display: inline-block; width: fit-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deckSongArtist { user-select: text; -webkit-user-select: text; }
+.deckSong:hover [data-track-title-copy],
+.deckSong:focus-within [data-track-title-copy] { opacity: 1; pointer-events: auto; }
+
+.deckSongArtist {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
 }

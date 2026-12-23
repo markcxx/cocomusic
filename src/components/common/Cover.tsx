@@ -50,7 +50,7 @@ export function Cover({ seed, src, size, radius, className, alt = '', empty = fa
 
   const showImage = resolvedSrc && state !== 'error';
   return (
-    <span className={cn(styles.cover, empty && styles.empty, showImage && state === 'loading' && styles.loading, className)} style={style} data-flow-shape={flowShape || undefined} role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
+    <span className={cn(styles.cover, empty && styles.empty, className)} style={style} data-flow-shape={flowShape || undefined} role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
       {showImage ? (
         <img
           key={resolvedSrc}

@@ -549,6 +549,31 @@
   font-weight: 700;
 }
 
+.bodyText .peakTrackTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35cqw;
+  max-width: min(84cqw, 100%);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.peakTrackTitle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+.peakTrackTitle:hover [data-track-title-copy],
+.peakTrackTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 /* Interactive Micro-Modules ON the Poster */
 
 .pillRow {
@@ -720,6 +745,19 @@
   min-width: 0;
 }
 
+.reportTrackTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.4cqw;
+  min-width: 0;
+}
+
+.reportTrackTitle:hover [data-track-title-copy],
+.reportTrackTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .trackGlassMeta strong {
   font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
   font-size: 4.2cqw;
@@ -727,11 +765,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 
 .trackGlassMeta span {
   font-size: 3.1cqw;
   color: var(--sub-ink);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 
 .songHeroCard {
@@ -774,6 +818,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.reportTrackTitle .songCardTitle {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .songCardArtist {
@@ -783,6 +835,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 
 .interactiveRow {

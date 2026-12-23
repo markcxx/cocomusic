@@ -218,6 +218,17 @@ body {
   user-select: none;
 }
 
+.routeViewLoading {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--page-pad-top) var(--page-pad-x);
+}
+
+.routeViewLoading > span {
+  min-height: 88px;
+  border-radius: var(--radius-xl);
+}
+
 /*
  * Acrylic backdrop: soft colour fields blurred heavily, plus fine grain.
  * Panels above use translucency + backdrop-filter so the light shows through
