@@ -1,9 +1,10 @@
 'use client';
 
-import { AnimatePresence, motion, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValueEvent, useTransform } from 'framer-motion';
 import { ChevronDown, ChevronsDown, ChevronsUp, GalleryHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { cn } from '@/lib/cn';
 import { useSettings } from '@/lib/settings';
 import { CoverFlow } from './coverflow/CoverFlow';
@@ -12,9 +13,9 @@ import { FluidBackdrop } from './drawer/FluidBackdrop';
 import { SharedCoverFlight, type CoverFlight } from './drawer/SharedCoverFlight';
 import { Stage } from './drawer/Stage';
 import { LyricsPlayerBar } from './LyricsPlayerBar';
+import { advanceLazyCommentsVisit, shouldMountLazyComments } from './lazy-comments';
 import { usePlayer } from './player-store';
 import { usePageSnap } from './use-page-snap';
-import { useSongStats } from './use-song-stats';
 import { useIdlePlayerBar } from './use-idle-player-bar';
 import { useLatest } from '@/lib/use-latest';
 import { useCoverTint } from './visualizer/cover-tint';
@@ -30,7 +31,6 @@ import styles from './LyricsDrawer.module.css';
  */
 export function LyricsDrawer() {
   const { lyricsOpen, closeLyrics, track, playing, queueOpen } = usePlayer();
-  const stats = useSongStats(track.songId, track.source);
   const { lyricsBackground, lyricsKeepAwake, lyricsLayout, lyricsVisualizer, reduceMotion } = useSettings();
   const isBackdropMode = lyricsVisualizer === 'backdrop';
   const backdropTint = useCoverTint(isBackdropMode ? track.cover : undefined, track.coverSeed);
@@ -60,10 +60,23 @@ export function LyricsDrawer() {
   const { goTo, onWheel } = snap;
   // 0 → 1 as the track moves from the lyrics page to the comments page.
   const progress = useTransform(snap.y, value => Math.min(1, Math.max(0, -value / (viewportRef.current?.clientHeight || 1))));
+  // Stage opacity reaches zero at 0.8. Stop its live work only once the page
+  // transition has hidden it, then resume before it becomes visible again.
+  const [stageInView, setStageInView] = useState(true);
+  useMotionValueEvent(progress, 'change', value => {
+    const visible = value < 0.8;
+    if (visible !== stageInView) setStageInView(visible);
+  });
   const compactOpacity = useTransform(progress, [0.4, 0.9], [0, 1]);
   // Keep one button on the seam, just inside the visible page at either end.
   const switchY = useTransform(progress, [0, 1], ['-100%', '0%']);
   const onComments = snap.page === 1;
+  const commentsIdentity = `${track.source ?? ''}:${track.id}`;
+  const commentsEnabled = lyricsOpen && Boolean(track.songId);
+  const [commentsVisit, setCommentsVisit] = useState(() => advanceLazyCommentsVisit(null, commentsIdentity, snap.page, commentsEnabled));
+  const currentCommentsVisit = advanceLazyCommentsVisit(commentsVisit, commentsIdentity, snap.page, commentsEnabled);
+  if (currentCommentsVisit !== commentsVisit) setCommentsVisit(currentCommentsVisit);
+  const mountComments = shouldMountLazyComments(currentCommentsVisit, commentsIdentity, commentsEnabled);
 
   // 封面流: the queue as a shelf of records, grown out of the artwork.
   // 'closing' keeps it mounted while the records return into the artwork.
@@ -82,6 +95,7 @@ export function LyricsDrawer() {
   const closeFlow = useCallback(() => setFlow(current => (current === 'open' ? 'closing' : current)), []);
   const finishFlow = useCallback(() => setFlow('closed'), []);
   const flowUp = flow !== 'closed';
+  const stageVisible = lyricsOpen && stageInView && !flowUp;
   const showPageSwitch = Boolean(track.songId) && !flowUp;
   const switchLabel = onComments ? '回到歌词' : '查看评论';
 
@@ -184,7 +198,7 @@ export function LyricsDrawer() {
   }, [drawer, flowSwipe]);
 
   // New song: back to its lyrics.
-  useEffect(() => { goTo(0); }, [track.id, goTo]);
+  useEffect(() => { goTo(0); }, [track.id, track.source, goTo]);
 
   // Bottom strips stand exactly on the bar's progress rail: measure where it is.
   const [railBottom, setRailBottom] = useState<number>();
@@ -261,16 +275,19 @@ export function LyricsDrawer() {
 
           {/* Bottom strips sit on the backdrop, under the lyrics and the bar (never covering text). */}
           <motion.div className={styles.strip} style={railBottom !== undefined ? { bottom: railBottom } : undefined} animate={{ y: barHidden ? (railBottom ?? 78) : 0 }} transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }} aria-hidden>
-            <ProgressVisualizer />
+            <ProgressVisualizer visible={stageVisible} />
           </motion.div>
 
           <div className={styles.topBar}>
             <motion.button type="button" className={styles.close} onClick={closeLyrics} aria-label="收起歌词" data-tooltip="收起" data-tooltip-placement="right" data-tooltip-shortcut="Esc" whileHover={{ y: 2 }} whileTap={{ scale: 0.9 }}>
               <ChevronDown size={24} strokeWidth={1.5} />
             </motion.button>
-            <motion.div className={styles.compact} style={{ opacity: compactOpacity }} aria-hidden={!onComments}>
+            <motion.div className={styles.compact} style={{ opacity: compactOpacity }} aria-hidden={!onComments} inert={!onComments}>
               <Cover seed={track.coverSeed} src={track.cover} size={32} radius={6} />
-              <span><strong>{track.title}</strong><small>{track.artist}</small></span>
+              <span className={styles.compactText}>
+                <strong className={styles.compactTitle}><span className={styles.compactTitleText}>{track.title}</span><TrackTitleCopy title={track.title} /></strong>
+                <small className={styles.compactArtist}>{track.artist}</small>
+              </span>
             </motion.div>
             <div className={styles.topActions}>
               {!onComments && (
@@ -292,10 +309,10 @@ export function LyricsDrawer() {
           <div ref={bindViewport} className={styles.viewport}>
             <motion.div className={styles.track} style={{ y: snap.y }} data-page-switch={showPageSwitch || undefined}>
               <div className={styles.page} inert={onComments}>
-                <Stage progress={progress} flowActive={flowUp} hideArt={flightHiding || flight?.direction === 'out'} onOpenFlow={onComments ? undefined : openFlow} />
+                <Stage progress={progress} visible={stageVisible} flowActive={flowUp} hideArt={flightHiding || flight?.direction === 'out'} onOpenFlow={onComments ? undefined : openFlow} />
               </div>
               <div className={styles.page} inert={!onComments}>
-                {track.songId && <CommentsPage songId={track.songId} source={track.source} total={stats.commentCount} />}
+                {mountComments && track.songId && <CommentsPage key={commentsIdentity} songId={track.songId} source={track.source} />}
               </div>
               {showPageSwitch && (
                 <motion.div className={styles.switchZone} style={{ y: switchY }} data-reduce-motion={reduceMotion}>

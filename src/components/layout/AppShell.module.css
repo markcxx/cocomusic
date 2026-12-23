@@ -1,5 +1,6 @@
 .shell {
   --sidebar-width: 200px;
+  box-sizing: border-box;
   display: grid;
   /* The column follows the sidebar cell's own (animated) width. */
   grid-template-columns: auto minmax(0, 1fr);
@@ -39,6 +40,8 @@
  * right edge and the player bar so the scrollbar sits flush on the far right.
  */
 .sheet {
+  --track-locator-size: 36px;
+  --track-locator-inset: var(--space-3);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -50,6 +53,24 @@
 
 .scroll {
   flex: 1;
+}
+
+/* Page-owned actions portal here so scrolling, sidebar width and zoom cannot
+   move them away from the content viewport or over the player controls. */
+.contentActions {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--track-locator-inset);
+  pointer-events: none;
+}
+
+.sheet:has([data-track-locator-slot]) {
+  --page-floating-clearance: calc(var(--track-locator-size) + var(--space-4) * 2);
+  --track-locator-gutter: calc(var(--track-locator-inset) + var(--track-locator-size) + var(--space-2));
 }
 
 .player {

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Cover } from '@/components/common/Cover';
 import { Tabs } from '@/components/common/Tabs';
 import { useNavigation } from '@/components/layout/navigation';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { usePlayer } from '@/components/player/player-store';
 import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
 import { Button, ConfirmDialog, IconButton, toast } from '@/components/ui';
@@ -107,11 +108,14 @@ export function DownloadsView() {
             {list.map(job => {
               const track = jobTrack(job);
               return (
-                <motion.li key={job.id} className={styles.job} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 24 }} onDoubleClick={() => track && player.play(track, doneTracks)}>
+                <motion.li key={job.id} className={styles.job} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 24 }} onDoubleClick={() => { if (track && !window.getSelection()?.toString()) player.play(track, doneTracks); }}>
                   <Cover seed={`${job.source}:${job.songId}`} src={job.cover} size={44} radius={8} />
                   <span className={styles.names}>
-                    <strong data-tooltip={job.title} data-tooltip-overflow>{job.title}</strong>
-                    <span>{job.artist}{job.album ? ` · ${job.album}` : ''}</span>
+                    <span className={styles.titleLine}>
+                      <strong data-tooltip={job.title} data-tooltip-overflow>{job.title}</strong>
+                      <TrackTitleCopy title={job.title} />
+                    </span>
+                    <span className={styles.artist}>{job.artist}{job.album ? ` · ${job.album}` : ''}</span>
                   </span>
                   <span className={styles.state}><JobState job={job} /></span>
                   <span className={styles.actions}>

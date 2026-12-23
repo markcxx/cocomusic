@@ -12,6 +12,7 @@ import { CollapsingHeader, Page, StickyBar, useScrollArea } from '@/components/s
 import { Button, ListFooter } from '@/components/ui';
 import { catalogApi, useCatalog, type CatalogPlaylist, type PlaylistOrder } from '@/lib/catalog-client';
 import { useInfiniteList, useReachEnd } from '@/lib/hooks';
+import { useSettings } from '@/lib/settings';
 import styles from './Discover.module.css';
 
 const orders = [
@@ -28,6 +29,7 @@ const PAGE = 24;
 export function DiscoverView() {
   const { navigate } = useNavigation();
   const { scrollY, scrollTo } = useScrollArea();
+  const source = useSettings().catalogSource;
   const categories = useCatalog(catalogApi.categories, 'categories');
   const groups = categories.data?.groups ?? [];
   const [category, setCategory] = useState('');
@@ -43,7 +45,7 @@ export function DiscoverView() {
     cursors.current.set(offset + page.items.length, page.cursor);
     return { items: page.items, total: page.total, hasMore: page.hasMore && Boolean(page.cursor) };
   }, [category, order]);
-  const list = useInfiniteList<CatalogPlaylist>(`${category}|${order}`, loadPage);
+  const list = useInfiniteList<CatalogPlaylist>(`discover-playlists:${source}:${category}|${order}`, loadPage);
   const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore]);
 
   // After changing a filter far down the page, bring results back into view.
@@ -99,7 +101,7 @@ export function DiscoverView() {
           <motion.div key={`${category}|${order}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
             <CardGrid loading={list.loading}>
               {list.items.map(playlist => (
-                <PlaylistCard key={playlist.id} playlist={playlist} onOpen={() => navigate({ name: 'playlist', id: playlist.id, title: playlist.name })} />
+                <PlaylistCard key={playlist.id} playlist={playlist} onOpen={() => navigate({ name: 'playlist', id: playlist.id, source: playlist.source, title: playlist.name })} />
               ))}
             </CardGrid>
           </motion.div>

@@ -29,8 +29,8 @@ export class Spectrum {
   }
 
   /** Real analyser data. `active` false lets every band settle back to rest. */
-  sample(analyser: AnalyserNode | null, bins: Uint8Array<ArrayBuffer> | null, active: boolean) {
-    if (!analyser || !bins || !active) return this.settle(null);
+  sample(analyser: AnalyserNode | null, bins: Uint8Array<ArrayBuffer> | null, active: boolean, deltaSeconds = 1 / 60) {
+    if (!analyser || !bins || !active) return this.settle(null, deltaSeconds);
     analyser.getByteFrequencyData(bins);
     this.layout(bins.length, analyser.context.sampleRate);
     const target = new Float32Array(this.count);
@@ -42,15 +42,15 @@ export class Spectrum {
       const tilt = 0.82 + (index / this.count) * 0.42;
       target[index] = Math.min(1, ((peak / 255) * tilt) ** 1.35);
     }
-    return this.settle(target);
+    return this.settle(target, deltaSeconds);
   }
 
   /**
    * Stand-in motion when the stream cannot be read (plain browser, or a
    * preview card): a calm, music-like pattern so the template is still legible.
    */
-  synthetic(time: number, active: boolean) {
-    if (!active) return this.settle(null);
+  synthetic(time: number, active: boolean, deltaSeconds = 1 / 60) {
+    if (!active) return this.settle(null, deltaSeconds);
     const target = new Float32Array(this.count);
     const beat = Math.max(0, Math.sin(time * 4.1)) ** 6;
     for (let index = 0; index < this.count; index += 1) {
@@ -59,7 +59,7 @@ export class Spectrum {
       const shimmer = 0.5 + 0.5 * Math.sin(time * (2.3 + x * 5) + index * 1.7) * Math.cos(time * 1.3 + index * 0.6);
       target[index] = Math.min(1, body * (0.55 + shimmer * 0.6) + beat * 0.35 * (1 - x));
     }
-    return this.settle(target);
+    return this.settle(target, deltaSeconds);
   }
 
   /** Bass energy (0…1) of the smoothed bands, for subtle cover pulses. */
@@ -80,12 +80,16 @@ export class Spectrum {
    * plays, and sink slowly (~2 s) back to rest when it goes quiet — pause,
    * zero volume, a song change — so nothing ever vanishes at once.
    */
-  private settle(target: Float32Array | null) {
+  private settle(target: Float32Array | null, deltaSeconds: number) {
+    // Rates above are tuned for 60 FPS. Convert them into an elapsed-time
+    // coefficient so a throttled canvas has the same rise/fall time constants.
+    const steps = Math.max(0, deltaSeconds) * 60;
     for (let index = 0; index < this.count; index += 1) {
       const goal = target ? target[index] : 0;
       const current = this.values[index];
       const rate = goal > current ? 0.55 : target && goal > 0.02 ? 0.16 : 0.035;
-      this.values[index] = current + (goal - current) * rate;
+      const elapsedRate = 1 - (1 - rate) ** steps;
+      this.values[index] = current + (goal - current) * elapsedRate;
     }
     return this.values;
   }

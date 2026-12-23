@@ -9,6 +9,7 @@ import { useTrackLyrics } from '../use-track-lyrics';
 import { analyserFor } from '../visualizer/audio-graph';
 import { useVisualizerAccent } from '../visualizer/Visualizer';
 import { useCoverTint } from '../visualizer/cover-tint';
+import { createFrameThrottle } from '../visualizer/frame-throttle';
 import { RoamingEngine, type EngineOptions } from './engine';
 import styles from './RoamingPlayer.module.css';
 
@@ -102,11 +103,20 @@ function Scene() {
     let frame = 0;
     let last = performance.now();
     let lastIndex = Number.NaN;
+    const playingFrames = createFrameThrottle(60);
+    // A paused scene only needs occasional settling for a newly selected song;
+    // keeping a 20 Hz WebGL loop alive while paused wastes CPU/GPU for a static frame.
+    const pausedFrames = createFrameThrottle(2);
     const tick = (now: number) => {
+      const current = live.current;
+      if (!(current.playing ? playingFrames : pausedFrames)(now)) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const instance = engine.current;
-      const { playing: isPlaying, offset: shift, position: fallback, lines: current } = live.current;
+      const { playing: isPlaying, offset: shift, position: fallback, lines: currentLines } = current;
       const audio = audioElement();
       const time = (audio && Number.isFinite(audio.currentTime) ? audio.currentTime : fallback) + shift;
       // Bass for the notes' beat bounce (the stream is CORS-loaded for this mode).
@@ -114,7 +124,7 @@ function Scene() {
       if (graph) graph.analyser.getByteFrequencyData(graph.bins);
       instance?.frame(time, dt, now / 1000, isPlaying, graph ? graph.bins : null, graph?.context.sampleRate ?? 48000);
       // Translation subtitle follows the sung line (React only re-renders on line change).
-      const sung = lineAt(current, time);
+      const sung = lineAt(currentLines, time);
       if (sung !== lastIndex) { lastIndex = sung; setIndex(sung); }
       frame = requestAnimationFrame(tick);
     };

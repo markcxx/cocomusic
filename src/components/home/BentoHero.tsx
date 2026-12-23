@@ -7,6 +7,7 @@ import { SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
 import { useNavigation } from '@/components/layout/navigation';
 import { Equalizer } from '@/components/music/Equalizer';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { usePlayer } from '@/components/player/player-store';
 import { useCoverTint } from '@/components/player/visualizer/cover-tint';
 import { cn } from '@/lib/cn';
@@ -330,24 +331,33 @@ export function BentoHero({
           <ol className={styles.deckTracks}>
             {deckRows.map((item, idx) => {
               const current = player.track.id === item.id;
+              const playDeckItem = () => {
+                if (radioCard?.tracks.length) player.playRadio([item, ...deckPool.filter(t => t.id !== item.id)]);
+                else player.play(item, deckPool);
+              };
               return (
                 <li key={`${item.id}:${idx}`}>
-                  <button
-                    type="button"
-                    className={cn(styles.deckRow, current && styles.deckRowCurrent)}
-                    onClick={() => {
-                      if (radioCard?.tracks.length) player.playRadio([item, ...deckPool.filter(t => t.id !== item.id)]);
-                      else player.play(item, deckPool);
-                    }}
-                  >
-                    <span className={styles.deckRank}>
+                  <div className={cn(styles.deckRow, current && styles.deckRowCurrent)}>
+                    <button type="button" className={styles.deckRank} aria-label={`播放${item.title}`} onClick={playDeckItem}>
                       {current && player.playing ? <Equalizer /> : idx + 1}
-                    </span>
+                    </button>
                     <span className={styles.deckSong}>
-                      <strong>{item.title}</strong>
-                      <span> — {item.artist}</span>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        className={styles.deckSongPlay}
+                        aria-label={`播放${item.title} - ${item.artist}`}
+                        onClick={() => { if (!window.getSelection()?.toString()) playDeckItem(); }}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); playDeckItem(); }
+                        }}
+                      >
+                        <strong className={styles.deckSongTitle}><span>{item.title}</span></strong>
+                        <span className={styles.deckSongArtist}>{item.artist}</span>
+                      </div>
+                      <span className={styles.deckSongCopy}><TrackTitleCopy title={item.title} /></span>
                     </span>
-                  </button>
+                  </div>
                 </li>
               );
             })}
