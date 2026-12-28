@@ -1,5 +1,5 @@
 import { copyFile, rename, rm } from 'node:fs/promises';
-import { ByteVector, File, Picture, PictureType, ReadStyle } from 'node-taglib-sharp';
+import { parseFile, updateFile } from 'music-metadata/node';
 
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
@@ -38,14 +38,14 @@ export async function embedMetadata(file: string, extension: string, track: { ti
   const staged = `${file}.metadata.${extension}`;
   try {
     await copyFile(file, staged);
-    const audio = File.createFromPath(staged, `taglib/${extension}`, ReadStyle.None);
-    try {
-      audio.tag.title = track.title;
-      audio.tag.performers = [track.artist];
-      if (track.album) audio.tag.album = track.album;
-      if (cover) audio.tag.pictures = [Picture.fromFullData(ByteVector.fromByteArray(cover.bytes), PictureType.FrontCover, cover.mime, 'Cover')];
-      audio.save();
-    } finally { audio.dispose(); }
+    // An existing ID3v2 tag is edited in its own version; new tags are ID3v2.3, which most players read.
+    const { format } = await parseFile(staged, { skipCovers: true });
+    await updateFile(staged, {
+      title: track.title,
+      artist: track.artist,
+      ...(track.album ? { album: track.album } : {}),
+      ...(cover ? { picture: [{ format: cover.mime, data: cover.bytes, type: 'Cover (front)', description: 'Cover' }] } : {}),
+    }, { id3Version: format.tagTypes?.includes('ID3v2.4') ? 4 : 3 });
     signal?.throwIfAborted();
     await rename(staged, file);
     return warning;
