@@ -74,22 +74,27 @@ app.whenReady().then(async () => {
     // Existing 玻璃质感 users previously had an opaque window and a false native flag.
     const transparent = launchWithTransparency(preferences.get('coco:settings'), loadAppSettings().transparentWindow);
     markLaunch(transparent);
-    mainWindow = await createMainWindow(server.origin, server.token, { transparent });
-    attachOpenFilesWindow(mainWindow);
-    lyrics = setupDesktopLyrics(mainWindow, server.origin, path.join(__dirname, '..', 'preload', 'index.js'));
-    setupAppSettings(mainWindow);
-    setupSystemIntegration(mainWindow, { origin: server.origin, preload: path.join(__dirname, '..', 'preload', 'index.js'), desktopLyrics: () => lyrics, appMenu: setControlMenu });
-    onOpenSettings(() => runAction('settings'));
-    const window = mainWindow;
-    // 设置 › 系统 › 关闭主窗口: keep playing in the background instead of quitting.
-    window.on('close', event => {
-      if (quitting || closeBehavior() !== 'minimize') return;
-      event.preventDefault();
-      // Keep playing in the background: the Dock (macOS) or the tray icon brings it back.
-      // Without a tray icon on Windows/Linux a hidden window would be unreachable: minimize instead.
-      if (process.platform === 'darwin' || hasTray()) window.hide(); else window.minimize();
+    const preload = path.join(__dirname, '..', 'preload', 'index.js');
+    mainWindow = await createMainWindow(server.origin, server.token, {
+      transparent,
+      onCreated: window => {
+        mainWindow = window;
+        attachOpenFilesWindow(window);
+        lyrics = setupDesktopLyrics(window, server!.origin, preload);
+        setupAppSettings(window);
+        setupSystemIntegration(window, { origin: server!.origin, preload, desktopLyrics: () => lyrics, appMenu: setControlMenu });
+        onOpenSettings(() => runAction('settings'));
+        // 设置 › 系统 › 关闭主窗口: keep playing in the background instead of quitting.
+        window.on('close', event => {
+          if (quitting || closeBehavior() !== 'minimize') return;
+          event.preventDefault();
+          // Keep playing in the background: the Dock (macOS) or the tray icon brings it back.
+          // Without a tray icon on Windows/Linux a hidden window would be unreachable: minimize instead.
+          if (process.platform === 'darwin' || hasTray()) window.hide(); else window.minimize();
+        });
+        window.on('closed', () => { mainWindow = undefined; });
+      },
     });
-    mainWindow.on('closed', () => { mainWindow = undefined; });
   } catch (error) {
     dialog.showErrorBox('CoCo Music 启动失败', error instanceof Error ? error.message : String(error));
     app.quit();

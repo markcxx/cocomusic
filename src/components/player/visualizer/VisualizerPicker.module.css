@@ -94,10 +94,10 @@
 
 .grid {
   display: grid;
-  /* Three per row: 8 looks fill 3 + 3 + 2. */
+  /* Three per row: 9 looks fill 3 + 3 + 3. */
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3_5) var(--space-2_5);
-  margin-top: var(--space-3_5);
+  gap: var(--space-2_5) var(--space-2_5);
+  margin-top: var(--space-3);
 }
 
 .tile {
@@ -178,15 +178,21 @@
   color: rgba(255, 220, 160, 0.8);
 }
 
-/* ───────── Layout picker (top of the card) ───────── */
+/* ───────── Layout & lyric arrangement section (top of the card) ───────── */
+
+.layoutSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4)) var(--space-3);
+  padding: var(--space-0_5) var(--space-4) var(--space-3_5);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
 
 .layouts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2_5);
-  margin: 0 calc(-1 * var(--space-4)) var(--space-3_5);
-  padding: var(--space-0_5) var(--space-4) var(--space-4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .layout {
@@ -285,8 +291,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-3_5);
-  padding-top: var(--space-3_5);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -306,12 +312,13 @@
 .pairOption {
   position: relative;
   height: 26px;
-  padding: 0 var(--space-3);
+  padding: 0 10px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   font-size: var(--fs-sm);
   color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
 }
 
 .pairOption span:last-child {
@@ -327,4 +334,11 @@
   inset: 0;
   border-radius: var(--radius-pill);
   background: #fff;
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2_5);
 }

@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { parseHex, rgbTriplet } from '@/lib/color';
 import { resolveCoverUrl } from '@/lib/cover-quality';
-import { needsSamples, settings, useSettings, type LyricsLayout, type VinylEffect, type VisualizerTemplate } from '@/lib/settings';
+import { needsSamples, settings, useSettings, type LyricsAlign, type LyricsLayout, type VinylEffect, type VisualizerTemplate } from '@/lib/settings';
 import { usePlayer } from '../player-store';
 import { useCoverTint } from './cover-tint';
 import type { Palette } from './renderers';
@@ -69,6 +69,13 @@ const VINYL_EFFECTS: Array<{ value: VinylEffect; label: string }> = [
   { value: 'none', label: '无' },
   { value: 'lines', label: '细线频谱' },
   { value: 'glow', label: '柔光波' },
+];
+
+const LYRIC_ALIGNS: Array<{ value: LyricsAlign; label: string }> = [
+  { value: 'left', label: '左对齐' },
+  { value: 'center', label: '居中' },
+  { value: 'wheel', label: '扇形轮盘' },
+  { value: 'drum', label: '3D 滚筒' },
 ];
 
 const BACKGROUNDS: Array<{ value: 'cover' | 'fluid' | 'plain'; label: string }> = [
@@ -175,19 +182,36 @@ export function VisualizerPicker() {
             exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.14 } }}
             transition={{ type: 'spring', stiffness: 460, damping: 34 }}
           >
-            <div className={styles.layouts} role="radiogroup" aria-label="布局">
-              {LAYOUTS.map(item => {
-                const on = prefs.lyricsLayout === item.value;
-                return (
-                  <button key={item.value} type="button" role="radio" aria-checked={on} className={cn(styles.layout, on && styles.layoutOn)} onClick={() => settings.set('lyricsLayout', item.value)}>
-                    <span className={styles.layoutIcon}><LayoutGlyph layout={item.value} /></span>
-                    <span className={styles.layoutLabel}>
-                      <span className={styles.radio}>{on && <motion.span layoutId="layout-dot" className={styles.radioDot} transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}</span>
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className={styles.layoutSection}>
+              <div className={styles.layouts} role="radiogroup" aria-label="布局">
+                {LAYOUTS.map(item => {
+                  const on = prefs.lyricsLayout === item.value;
+                  return (
+                    <button key={item.value} type="button" role="radio" aria-checked={on} className={cn(styles.layout, on && styles.layoutOn)} onClick={() => settings.set('lyricsLayout', item.value)}>
+                      <span className={styles.layoutIcon}><LayoutGlyph layout={item.value} /></span>
+                      <span className={styles.layoutLabel}>
+                        <span className={styles.radio}>{on && <motion.span layoutId="layout-dot" className={styles.radioDot} transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}</span>
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className={styles.settingRow}>
+                <span className={styles.pairLabel}>歌词排列</span>
+                <div className={styles.pairOptions} role="radiogroup" aria-label="歌词排列">
+                  {LYRIC_ALIGNS.map(item => {
+                    const on = prefs.lyricsAlign === item.value;
+                    return (
+                      <button key={item.value} type="button" role="radio" aria-checked={on} className={cn(styles.pairOption, on && styles.pairOptionOn)} onClick={() => settings.set('lyricsAlign', item.value)}>
+                        {on && <motion.span layoutId="lyrics-align" className={styles.pairPill} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <header className={styles.header}>

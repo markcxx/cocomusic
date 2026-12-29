@@ -310,6 +310,56 @@
   transform-origin: center;
 }
 
+/* ───────── Curved lyric styles: 扇形轮盘 (wheel) & 3D 滚筒 (drum) ───────── */
+
+.styleWheel,
+.styleDrum {
+  overflow-x: hidden;
+}
+
+.styleWheel .line,
+.styleDrum .line {
+  /* Transform and opacity track scroll at 60fps; only active scale and colour ease. */
+  transition: color 320ms ease, scale 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, filter 320ms ease;
+  will-change: transform, opacity;
+}
+
+.styleWheel .lineActive,
+.styleDrum .lineActive {
+  /* Use the independent `scale` property so it composes cleanly with inline `transform`. */
+  transform: none;
+  scale: 1.05;
+}
+
+.styleWheel .line {
+  width: calc(100% - var(--wheel-shift, 48px) - 18px);
+  align-items: flex-start;
+  text-align: left;
+  transform-origin: left center;
+}
+
+.styleWheel .chorusBadge {
+  align-self: flex-start;
+}
+
+.styleWheel .interlude {
+  transform: translateX(var(--wheel-shift, 48px));
+}
+
+.styleDrum {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+.styleDrum .line {
+  backface-visibility: hidden;
+  transform-origin: left center;
+}
+
+.styleDrum.centered .line {
+  transform-origin: center center;
+}
+
 /* Depth of field: only the current line is sharp (browsing lifts it). */
 .blurInactive:not(.browsing) .line:not(.lineActive) {
   filter: blur(1.2px);
@@ -372,7 +422,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .line {
+  .line,
+  .styleWheel .line,
+  .styleDrum .line {
     transition: none;
   }
 }

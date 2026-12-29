@@ -184,6 +184,7 @@ function renderDock() {
 /* ───────── Windows taskbar ───────── */
 
 function applyThumbarButtons(window: BrowserWindow) {
+  if (window.isDestroyed()) return false;
   const flags = state.hasTrack ? [] : ['disabled' as const];
   return window.setThumbarButtons([
     { tooltip: '上一首', icon: asset('thumb-prev.png'), flags, click: () => runAction('previous') },
@@ -253,9 +254,10 @@ export function setupSystemIntegration(window: BrowserWindow, options: { origin:
   nativeTheme.on('updated', refreshSystemMenus);
   // System dark/light switch (for 菜单栏文字颜色 = 跟随系统), independent of the app's own theme.
   if (isMac) systemPreferences.subscribeNotification('AppleInterfaceThemeChangedNotification', refreshSystemMenus);
-  window.on('closed', () => { thumbar = undefined; taskbarLyrics?.dispose(); taskbarLyrics = undefined; taskbarArtwork?.dispose(); taskbarArtwork = undefined; tray?.destroy(); tray = null; destroyTrayWindows(); main = undefined; });
-  // Windows drops thumbnail buttons when the window is re-shown.
-  window.on('show', refreshSystemMenus);
+  window.on('closed', () => { thumbar?.dispose(); thumbar = undefined; taskbarLyrics?.dispose(); taskbarLyrics = undefined; taskbarArtwork?.dispose(); taskbarArtwork = undefined; tray?.destroy(); tray = null; destroyTrayWindows(); main = undefined; });
+  // Windows drops thumbnail buttons when the window is re-shown; force Electron to re-add them.
+  window.on('show', () => { thumbar?.reattach(); refreshSystemMenus(); });
+  window.on('restore', () => { thumbar?.reattach(); });
 }
 
 /** A tray page (panel or strip) is the sender. */

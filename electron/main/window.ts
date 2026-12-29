@@ -30,7 +30,11 @@ function allowMediaCors(origin: string) {
   });
 }
 
-export async function createMainWindow(origin: string, token: string, options: { transparent?: boolean } = {}) {
+export async function createMainWindow(
+  origin: string,
+  token: string,
+  options: { transparent?: boolean; onCreated?: (window: BrowserWindow) => void } = {},
+) {
   const transparent = Boolean(options.transparent);
   // Session cookie lets the renderer proxy reject requests from other local apps or web pages.
   await session.defaultSession.cookies.set({ url: origin, name: 'coco_token', value: token, httpOnly: true, sameSite: 'strict' });
@@ -87,6 +91,9 @@ export async function createMainWindow(origin: string, token: string, options: {
   // Custom Windows/Linux controls swap the maximize ⇄ restore icon from this.
   window.on('maximize', () => window.webContents.send(IPC.maximizedChanged, true));
   window.on('unmaximize', () => window.webContents.send(IPC.maximizedChanged, false));
+  // Attach native/system hooks before the first load or show so early TaskbarButtonCreated
+  // and show events on Windows are never missed during cold boot.
+  options.onCreated?.(window);
   window.once('ready-to-show', () => {
     if (initial.maximized) window.maximize();
     window.show();

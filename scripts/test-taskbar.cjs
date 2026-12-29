@@ -10,7 +10,7 @@ app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
   if (process.platform !== 'win32') { console.log('Windows taskbar smoke test skipped'); app.quit(); return; }
   const ffi = require('koffi');
-  const { setupTaskbarArtwork } = require('../dist-electron/main/taskbar-windows');
+  const { setupTaskbarArtwork, setupTaskbarButtons } = require('../dist-electron/main/taskbar-windows');
   const user = ffi.load('user32.dll');
   const post = user.func('int __stdcall PostMessageW(void *window, uint32_t message, uintptr_t wparam, intptr_t lparam)');
   const resources = user.func('uint32_t __stdcall GetGuiResources(void *process, uint32_t flags)');
@@ -21,10 +21,18 @@ app.whenReady().then(async () => {
   console.warn = (...args) => { warnings.push(args); warn(...args); };
   const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   try {
+    let applyCount = 0;
+    const buttons = setupTaskbarButtons(window, () => { applyCount++; return true; });
+    assert.ok(buttons, 'Native taskbar buttons bridge must load');
     const artwork = setupTaskbarArtwork(window, 'http://127.0.0.1:3457');
     assert.ok(artwork, 'Native artwork bridge must load');
     const hwnd = ffi.decode(window.getNativeWindowHandle(), 'void *');
+    // Hidden window must skip premature thumbar updates and power broadcasts safely.
+    buttons.update();
+    post(hwnd, 0x0218, 0x8013, 0); // WM_POWERBROADCAST / PBT_POWERSETTINGCHANGE
+    post(hwnd, 0x007e, 0, 0);      // WM_DISPLAYCHANGE
     await new Promise(resolve => setTimeout(resolve, 500));
+    assert.equal(applyCount, 0, 'Hidden window must not apply thumbar buttons before show');
     const baseline = resources(processHandle, 0);
     console.log('Native bridge ready; sending thumbnail requests');
     const parameter = Buffer.alloc(8);
@@ -43,7 +51,8 @@ app.whenReady().then(async () => {
     post(hwnd, 0x0323, 0, (240 << 16) | 180);
     await new Promise(resolve => setTimeout(resolve, 200));
     assert.ok(warnings.every(args => args[1]?.message === 'DwmSetIconicThumbnail failed: -2147024809'), 'No unexpected native failures');
+    buttons.dispose();
     artwork.dispose();
-    console.log(`PASS: Native bridge, asynchronous window hook and 50 bitmap lifecycles without GDI leaks. DWM returned E_INVALIDARG for ${rejected} hidden-window submissions; actual hover rendering requires manual verification.`);
+    console.log(`PASS: Native bridges, display-power hooks, and 50 bitmap lifecycles without GDI leaks. DWM returned E_INVALIDARG for ${rejected} hidden-window submissions; actual hover rendering requires manual verification.`);
   } finally { window.destroy(); app.quit(); }
 }).catch(error => { console.error(error); app.exit(1); });

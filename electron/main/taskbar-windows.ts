@@ -1,10 +1,16 @@
 import path from 'node:path';
-import { app, nativeImage, net, powerMonitor, type BrowserWindow } from 'electron';
+import { app, nativeImage, net, powerMonitor, screen, type BrowserWindow } from 'electron';
 import { appIcon } from './branding';
-import { taskbarButtons } from './taskbar-buttons';
+import { guidToBuffer, isTaskbarPowerEvent, taskbarButtons } from './taskbar-buttons';
 import { thumbnailArtwork } from './taskbar-thumbnail';
 
 const THUMBNAIL = 0x0323; // WM_DWMSENDICONICTHUMBNAIL
+const WM_DISPLAYCHANGE = 0x007e;
+const WM_POWERBROADCAST = 0x0218;
+const WM_DPICHANGED = 0x02e0;
+const MSGFLT_ALLOW = 1;
+const GUID_CONSOLE_DISPLAY_STATE = '6fe69556-704a-47a0-8f24-c28d936fda47';
+const GUID_SESSION_DISPLAY_STATUS = '2b84c20e-ad23-4ddf-93db-05ffbd7efca5';
 
 function loadKoffi(): typeof import('koffi') {
   // Kept outside app.asar; loaded only on Windows.
@@ -16,6 +22,7 @@ export function setupTaskbarButtons(window: BrowserWindow, apply: () => boolean)
   if (process.platform !== 'win32') return undefined;
   let buttonCreated = 0;
   let restore: (() => void) | undefined;
+  const cleanups: Array<() => void> = [];
   try {
     const ffi = loadKoffi();
     const user = ffi.load('user32.dll');
@@ -24,14 +31,59 @@ export function setupTaskbarButtons(window: BrowserWindow, apply: () => boolean)
     buttonCreated = register('TaskbarButtonCreated');
     const taskbarCreated = register('TaskbarCreated');
     const hwnd = ffi.decode(window.getNativeWindowHandle(), 'void *');
-    if (taskbarCreated) restore = () => { post(hwnd, taskbarCreated, 0, 0); };
+    if (taskbarCreated) restore = () => { if (!window.isDestroyed()) post(hwnd, taskbarCreated, 0, 0); };
+    // Allow TaskbarButtonCreated through UIPI when the app is launched elevated.
+    if (buttonCreated) {
+      try {
+        const allowMessage = user.func('int __stdcall ChangeWindowMessageFilterEx(void *window, uint32_t message, uint32_t action, void *filter)');
+        allowMessage(hwnd, buttonCreated, MSGFLT_ALLOW, null);
+      } catch { /* Non-fatal; standard non-elevated sessions receive it directly. */ }
+    }
+    // Monitor power-off / wake without sleep or lock only emits WM_POWERBROADCAST power setting notifications.
+    try {
+      const registerPower = user.func('void * __stdcall RegisterPowerSettingNotification(void *recipient, const void *guid, uint32_t flags)');
+      const unregisterPower = user.func('int __stdcall UnregisterPowerSettingNotification(void *handle)');
+      for (const guid of [GUID_CONSOLE_DISPLAY_STATE, GUID_SESSION_DISPLAY_STATUS]) {
+        const handle = registerPower(hwnd, guidToBuffer(guid), 0);
+        if (handle) cleanups.push(() => { try { unregisterPower(handle); } catch { /* best effort */ } });
+      }
+    } catch (error) {
+      console.warn('[taskbar] Display power notifications unavailable', error);
+    }
   } catch (error) {
     console.warn('[taskbar] Native toolbar recovery unavailable', error);
   }
-  const buttons = taskbarButtons(powerMonitor, apply, restore);
-  if (buttonCreated) window.hookWindowMessage(buttonCreated, buttons.onReady);
-  window.once('closed', buttons.dispose);
-  return buttons;
+  const buttons = taskbarButtons({
+    power: powerMonitor,
+    screen,
+    isVisible: () => !window.isDestroyed() && window.isVisible(),
+    apply,
+    restoreNative: restore,
+  });
+  const hooked: number[] = [];
+  const hook = (message: number, handler: (wParam: Buffer, lParam: Buffer) => void) => {
+    window.hookWindowMessage(message, handler);
+    hooked.push(message);
+  };
+  if (buttonCreated) hook(buttonCreated, buttons.reattach);
+  hook(WM_POWERBROADCAST, wParam => { if (isTaskbarPowerEvent(wParam)) buttons.reattach(); });
+  hook(WM_DISPLAYCHANGE, buttons.reattach);
+  hook(WM_DPICHANGED, buttons.reattach);
+
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    buttons.dispose();
+    if (!window.isDestroyed()) {
+      for (const message of hooked) {
+        try { window.unhookWindowMessage(message); } catch { /* already unhooked */ }
+      }
+    }
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  };
+  window.once('closed', dispose);
+  return { ...buttons, dispose };
 }
 
 /** Custom DWM bitmaps work even when the main window is minimized or on another page. */

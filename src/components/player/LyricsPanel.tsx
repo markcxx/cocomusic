@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import { useSettings } from '@/lib/settings';
 import { activeLineIndex } from '@/server/music/lrc';
 import { ActiveLyricText, InterludeSlot } from './LyricsWordLine';
+import { computeLyricCurve, wheelArcDepth, type CurvedLyricsStyle } from './lyrics-curve';
 import { formatTime, usePlaybackPosition, usePlayer } from './player-store';
 import { resolveActiveChorus } from './use-progress-scrubber';
 import { useTrackLyrics } from './use-track-lyrics';
@@ -89,7 +90,9 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
   const prefs = useSettings();
   // 设置 › 歌词页 › 歌词偏移: positive shows lines earlier.
   const active = synced ? activeLineIndex(lines, position + offset + LEAD_SECONDS + prefs.lyricsOffset) : -1;
-  const isCentered = centered || prefs.lyricsAlign === 'center';
+  const curveStyle: CurvedLyricsStyle | null =
+    synced && (prefs.lyricsAlign === 'wheel' || prefs.lyricsAlign === 'drum') ? prefs.lyricsAlign : null;
+  const isCentered = curveStyle === 'drum' || (curveStyle !== 'wheel' && (centered || prefs.lyricsAlign === 'center'));
 
   const activeChorus = useMemo(
     () => resolveActiveChorus({ trial, duration, chorus, synced, lines }),
@@ -112,12 +115,14 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
   if (prevActiveState.songId !== songId) {
     setPrevActiveState({ songId, active, cascadeKey: 0 });
   } else if (prevActiveState.active !== active) {
-    const naturalStep = !browsing && !prefs.reduceMotion && active === prevActiveState.active + 1 && active >= 0;
+    const naturalStep = !curveStyle && !browsing && !prefs.reduceMotion && active === prevActiveState.active + 1 && active >= 0;
     setPrevActiveState({ songId, active, cascadeKey: naturalStep ? prevActiveState.cascadeKey + 1 : 0 });
   }
-  const cascadeKey = prevActiveState.cascadeKey;
+  const cascadeKey = curveStyle ? 0 : prevActiveState.cascadeKey;
   const hoveringRef = useRef(false);
   const browsingRef = useRef(false);
+  const curveStyleRef = useRef<CurvedLyricsStyle | null>(curveStyle);
+  const curveRaf = useRef<number>(0);
   const programmaticScroll = useRef(false);
   const userScrolling = useRef(false);
   const firstScroll = useRef(true);
@@ -126,6 +131,45 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
   const idleDismissTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const userScrollResetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const clearProgrammaticRaf = useRef<number>(0);
+
+  const paintCurve = useCallback(() => {
+    const box = container.current;
+    const style = curveStyleRef.current;
+    if (!box || !style) return;
+    const width = box.clientWidth;
+    const halfH = box.clientHeight / 2;
+    if (!width || !halfH) return;
+    const mid = box.scrollTop + halfH;
+    if (style === 'wheel') {
+      box.style.setProperty('--wheel-shift', `${wheelArcDepth(width)}px`);
+    }
+    const nodes = box.querySelectorAll<HTMLElement>('[data-line]');
+    for (const node of nodes) {
+      const dy = node.offsetTop + node.offsetHeight / 2 - mid;
+      const frame = computeLyricCurve(style, dy, halfH, width, browsingRef.current);
+      if (frame.offscreen) {
+        if (node.dataset.curveOff !== '1') {
+          node.dataset.curveOff = '1';
+          node.style.transform = frame.transform;
+          node.style.opacity = String(frame.opacity);
+        }
+        continue;
+      }
+      if (node.dataset.curveOff) delete node.dataset.curveOff;
+      if (node.style.transform !== frame.transform) node.style.transform = frame.transform;
+      const opacity = String(frame.opacity);
+      if (node.style.opacity !== opacity) node.style.opacity = opacity;
+    }
+  }, []);
+
+  const scheduleCurvePaint = useCallback(() => {
+    if (!curveStyleRef.current) return;
+    cancelAnimationFrame(curveRaf.current);
+    curveRaf.current = requestAnimationFrame(() => {
+      curveRaf.current = 0;
+      paintCurve();
+    });
+  }, [paintCurve]);
 
   const clearRulerTimers = useCallback(() => {
     clearTimeout(snapTimer.current);
@@ -162,6 +206,7 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
       cancelAnimationFrame(clearProgrammaticRaf.current);
       programmaticScroll.current = true;
       box.scrollTop = target;
+      paintCurve();
       releaseProgrammaticScroll();
       return;
     }
@@ -176,11 +221,14 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     glide.current = animate(box.scrollTop, target, {
       duration: durationSec,
       ease: [0.22, 1, 0.36, 1],
-      onUpdate: value => { box.scrollTop = value; },
+      onUpdate: value => {
+        box.scrollTop = value;
+        paintCurve();
+      },
       onComplete: releaseProgrammaticScroll,
       onStop: releaseProgrammaticScroll,
     });
-  }, [releaseProgrammaticScroll]);
+  }, [paintCurve, releaseProgrammaticScroll]);
 
   // Find the lyric line whose vertical centre is closest to the viewport midpoint.
   const findCenterLineIndex = useCallback(() => {
@@ -249,6 +297,7 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
   useEffect(() => () => {
     clearRulerTimers();
     cancelAnimationFrame(clearProgrammaticRaf.current);
+    cancelAnimationFrame(curveRaf.current);
     glide.current?.stop();
   }, [clearRulerTimers]);
 
@@ -264,24 +313,63 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     firstScroll.current = false;
   }, [active, browsing, synced, lines.length, center]);
 
+  const latestActive = useRef(active);
+  useLayoutEffect(() => { latestActive.current = active; }, [active]);
+
+  // Apply (or clear) curved wheel / 3D drum transforms synchronously before paint.
+  const prevCurveStyle = useRef(curveStyle);
+  useLayoutEffect(() => {
+    const styleChanged = prevCurveStyle.current !== curveStyle;
+    prevCurveStyle.current = curveStyle;
+    curveStyleRef.current = curveStyle;
+    browsingRef.current = browsing;
+    const box = container.current;
+    if (!box) return;
+    if (!curveStyle) {
+      cancelAnimationFrame(curveRaf.current);
+      box.style.removeProperty('--wheel-shift');
+      for (const node of box.querySelectorAll<HTMLElement>('[data-line]')) {
+        node.style.transform = '';
+        node.style.opacity = '';
+        delete node.dataset.curveOff;
+      }
+      if (styleChanged && !browsing && synced && lines.length) center(latestActive.current, 'instant');
+      return;
+    }
+    if (curveStyle === 'wheel' && box.clientWidth) {
+      box.style.setProperty('--wheel-shift', `${wheelArcDepth(box.clientWidth)}px`);
+    } else {
+      box.style.removeProperty('--wheel-shift');
+    }
+    if (styleChanged && !browsing && synced && lines.length) {
+      // Width changes in wheel mode can alter line wrapping; re-centre before painting.
+      center(latestActive.current, 'instant');
+    } else {
+      paintCurve();
+    }
+    return () => {
+      cancelAnimationFrame(curveRaf.current);
+    };
+  }, [curveStyle, browsing, synced, lines.length, prefs.lyricsFontSize, prefs.lyricsShowTranslation, isCentered, songId, center, paintCurve]);
+
   // Re-centre when the window (and so the column) is resized. The observer's
   // initial callback is skipped: it would otherwise snap over a running glide.
-  const latestActive = useRef(active);
-  useEffect(() => { latestActive.current = active; }, [active]);
   useEffect(() => {
     const box = container.current;
     if (!box) return;
     let initial = true;
     const observer = new ResizeObserver(() => {
-      if (initial) { initial = false; return; }
+      if (initial) { initial = false; paintCurve(); return; }
       if (!browsingRef.current) center(latestActive.current, 'instant');
+      paintCurve();
     });
     observer.observe(box);
     return () => observer.disconnect();
     // lines.length: the column only mounts once lyrics have loaded.
-  }, [center, lines.length]);
+  }, [center, paintCurve, lines.length]);
 
   const handleUserScroll = useCallback(() => {
+    if (!programmaticScroll.current) scheduleCurvePaint();
     // Only treat scroll events as seeking when they come from actual user input
     // (wheel / touch / scrollbar drag) and not from our own animations or layout shifts.
     if (!synced || !lines.length || programmaticScroll.current || !userScrolling.current) return;
@@ -291,7 +379,7 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     if (idx === null) return;
     setRulerState(prev => (prev.songId === songId && prev.index === idx ? prev : { songId, index: idx }));
     scheduleRulerSnap(idx);
-  }, [synced, lines.length, findCenterLineIndex, songId, scheduleRulerSnap]);
+  }, [synced, lines.length, findCenterLineIndex, songId, scheduleRulerSnap, scheduleCurvePaint]);
 
   const markUserScroll = useCallback(() => {
     if (!synced || !lines.length) return;
@@ -340,7 +428,15 @@ export function LyricsPanel({ centered = false }: { centered?: boolean }) {
     >
       <div
         ref={container}
-        className={cn(styles.lines, browsing && styles.browsing, !synced && styles.unsynced, prefs.lyricsBlurInactive && styles.blurInactive, isCentered && styles.centered)}
+        className={cn(
+          styles.lines,
+          browsing && styles.browsing,
+          !synced && styles.unsynced,
+          prefs.lyricsBlurInactive && styles.blurInactive,
+          isCentered && styles.centered,
+          curveStyle === 'wheel' && styles.styleWheel,
+          curveStyle === 'drum' && styles.styleDrum,
+        )}
         style={{ '--lyric-size': `${prefs.lyricsFontSize}px` } as React.CSSProperties}
         // Own scroller: wheel browses lyrics, and chains to the page (comments) at either end.
         data-scroll-native

@@ -33,8 +33,8 @@ export function LyricsSection() {
       <Row icon={<Languages size={16} strokeWidth={1.5} />} title="显示翻译" description="有翻译的歌曲在原文下方显示译文">
         <Switch checked={s.lyricsShowTranslation} onChange={setter('lyricsShowTranslation')} label="显示翻译" />
       </Row>
-      <Row icon={<AlignCenter size={16} strokeWidth={1.5} />} title="对齐方式">
-        <Segmented value={s.lyricsAlign} onChange={setter('lyricsAlign')} label="对齐方式" options={[{ value: 'left', label: '左对齐' }, { value: 'center', label: '居中' }]} />
+      <Row icon={<AlignCenter size={16} strokeWidth={1.5} />} title="歌词排列" description="选择左对齐、居中、扇形轮盘或 3D 滚筒排列，也可在歌词页右上角切换">
+        <Segmented value={s.lyricsAlign} onChange={setter('lyricsAlign')} label="歌词排列" options={[{ value: 'left', label: '左对齐' }, { value: 'center', label: '居中' }, { value: 'wheel', label: '扇形轮盘' }, { value: 'drum', label: '3D 滚筒' }]} />
       </Row>
       <Row icon={<Focus size={16} strokeWidth={1.5} />} title="景深效果" description="模糊非当前行，让视线聚焦在正在演唱的歌词上">
         <Switch checked={s.lyricsBlurInactive} onChange={setter('lyricsBlurInactive')} label="景深效果" />

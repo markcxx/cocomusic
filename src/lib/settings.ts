@@ -37,6 +37,8 @@ export type DesktopColor = LyricColorId | 'custom';
 export type DesktopLyricsStyle = 'classic' | 'island';
 /** Lyrics page layout: cover left + lyrics right, cover centred over two lines, or lyrics only. */
 export type LyricsLayout = 'standard' | 'centered' | 'lyrics';
+/** Lyrics list arrangement: left/centred vertical scroll, radial wheel arc, or 3D cylinder drum. */
+export type LyricsAlign = 'left' | 'center' | 'wheel' | 'drum';
 /**
  * Lyrics-page visualizer. Along the progress line: lines / glow; under the
  * cover: mirror; 'vinyl' = the classic record with no effect; around a round
@@ -120,7 +122,8 @@ export interface Settings {
   lyricsShowTranslation: boolean;
   lyricsKaraoke: boolean;
   lyricsBlurInactive: boolean;
-  lyricsAlign: 'left' | 'center';
+  /** Lyrics list arrangement (see LyricsAlign). */
+  lyricsAlign: LyricsAlign;
   /** Background: blurred artwork, or a flat dark backdrop. */
   lyricsBackground: 'cover' | 'fluid' | 'plain';
   /** Seconds added to playback time when matching lines (+ = earlier lyrics). */
@@ -313,7 +316,7 @@ const RULES: Record<keyof Settings, Rule> = {
   fallbackUnavailable: bool, fallbackTrial: bool, fallbackPlatform: oneOf('auto', 'netease', 'qq', 'kugou', 'kugou-lite'),
   quality: oneOf('standard', 'higher', 'exhigh', 'lossless', 'hires'), fadeMs: num(0, 2000), playbackRate: num(0.5, 2), outputDevice: { type: 'string', max: 512 },
   resumeOnLaunch: bool, resumePosition: bool, skipOnError: bool, doubleClick: oneOf('replace', 'insert'),
-  lyricsFontSize: num(14, 32), lyricsShowTranslation: bool, lyricsKaraoke: bool, lyricsBlurInactive: bool, lyricsAlign: oneOf('left', 'center'), lyricsBackground: oneOf('cover', 'fluid', 'plain'), lyricsOffset: num(-5, 5), lyricsSpinCover: bool,
+  lyricsFontSize: num(14, 32), lyricsShowTranslation: bool, lyricsKaraoke: bool, lyricsBlurInactive: bool, lyricsAlign: oneOf('left', 'center', 'wheel', 'drum'), lyricsBackground: oneOf('cover', 'fluid', 'plain'), lyricsOffset: num(-5, 5), lyricsSpinCover: bool,
   desktopStyle: oneOf('classic', 'island'), desktopFontSize: num(20, 64), desktopColor: oneOf(...Object.keys(LYRIC_COLORS), 'custom'), desktopCustomColor: { type: 'hex' }, desktopShowTranslation: bool, desktopSecondLine: oneOf('translation', 'next', 'none'),
   desktopKaraoke: bool, desktopStroke: bool, desktopAlign: oneOf('left', 'center', 'right'), desktopFontWeight: oneOf(500, 700, 900),
   miniShowLyrics: bool, miniSpinRecord: bool, miniEdgeDock: bool,
