@@ -3,11 +3,45 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { app, BrowserWindow, Menu, powerMonitor, screen } from 'electron';
 import { IPC } from '../shared/ipc';
 import type { MenuAction, PlayerState } from './system-menu';
-import { parseTaskbarProbe, retainTaskbarProbe, resolveTaskbarSlot, type TaskbarProbe } from './taskbar-lyrics-layout';
+import {
+  isTaskbarRect, parseTaskbarProbe, planTaskbarPlacement, resolveTaskbarSlot, retainTaskbarProbe,
+  type TaskbarDisplayMapping, type TaskbarProbe, type TaskbarRect,
+} from './taskbar-lyrics-layout';
 
 /** A small taskbar surface. Geometry is queried outside Electron's UI thread. */
 export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload: string, action: (value: MenuAction) => void) {
   if (process.platform !== 'win32') return undefined;
+  const displayMapping = (rect: TaskbarRect) => {
+    const display = screen.getDisplayMatching(screen.screenToDipRect(null, rect));
+    const physical = screen.dipToScreenRect(null, display.bounds);
+    const mapping: TaskbarDisplayMapping = {
+      scale: display.scaleFactor,
+      dipOriginX: display.bounds.x, dipOriginY: display.bounds.y,
+      physicalOriginX: physical.x, physicalOriginY: physical.y,
+    };
+    return { display, physical, mapping };
+  };
+  const warnedDisplays = new Set<number>();
+  /** Electron's display scale is authoritative; the helper value is only a cross-check. */
+  const normalizeProbe = (raw: unknown): unknown => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const packet = raw as Record<string, unknown>;
+    if (!isTaskbarRect(packet.bar)) return raw;
+    const { display, mapping } = displayMapping(packet.bar);
+    if (typeof packet.scale === 'number' && Number.isFinite(packet.scale) &&
+        Math.abs(packet.scale - mapping.scale) > 0.02 && !warnedDisplays.has(display.id)) {
+      warnedDisplays.add(display.id);
+      console.warn(`[taskbar-lyrics] Probe DPI ${packet.scale} differs from display scale ${mapping.scale}; using Electron's scale.`);
+    }
+    return { ...packet, scale: mapping.scale };
+  };
+  const rectsEqual = (a: TaskbarRect, b: TaskbarRect) =>
+    a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  const taskbarEdge = (bar: TaskbarRect, monitor: TaskbarRect): 'top' | 'bottom' | null => {
+    if (Math.abs(bar.y - monitor.y) <= 1) return 'top';
+    if (Math.abs(bar.y + bar.height - monitor.y - monitor.height) <= 1) return 'bottom';
+    return null;
+  };
   let window: BrowserWindow | undefined;
   let worker: ChildProcess | undefined;
   let probe: TaskbarProbe | null = null;
@@ -22,22 +56,52 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
   let lastForeground = '';
   let lastRaisedAt = 0;
   let menuOpen = false;
+  let contentOffsetY = 0;
+  let layoutKey = '';
+  let appliedBounds: TaskbarRect | null = null;
   const alive = () => Boolean(window && !window.isDestroyed());
-  const send = () => { if (alive() && state) window!.webContents.send(IPC.trayState, { ...state, taskbarDark: probe?.dark ?? false, platform: 'win32' }); };
+  const send = () => {
+    if (alive() && state) {
+      window!.webContents.send(IPC.trayState, {
+        ...state, taskbarDark: probe?.dark ?? false, taskbarContentOffsetY: contentOffsetY, platform: 'win32',
+      });
+    }
+  };
+  const hideWindow = () => {
+    contentOffsetY = 0;
+    layoutKey = '';
+    appliedBounds = null;
+    send();
+    if (alive() && window!.isVisible()) window!.hide();
+  };
   const present = () => {
     if (!alive()) return;
     const slot = state?.taskbarLyrics && state.hasTrack && !main.isDestroyed() && !main.isFullScreen()
       ? resolveTaskbarSlot(probe, state.taskbarWidth, state.taskbarPosition) : null;
-    if (!slot || !ready) { if (window!.isVisible()) window!.hide(); return; }
-    const bounds = screen.screenToDipRect(null, slot);
-    // Windows can move the overlay on unlock or fullscreen exit while the slot stays put.
-    // Allow one DIP of rounding on displays with fractional scale factors.
+    if (!slot || !ready || !probe || !state) { hideWindow(); return; }
+
+    const { display, physical: monitor, mapping } = displayMapping(probe.bar);
+    const edge = taskbarEdge(probe.bar, monitor);
+    const key = JSON.stringify([
+      display.id, mapping.scale, mapping.dipOriginX, mapping.dipOriginY, mapping.physicalOriginX, mapping.physicalOriginY,
+      probe.bar.x, probe.bar.y, probe.bar.width, probe.bar.height,
+      slot.x, slot.y, slot.width, slot.height, state.taskbarWidth, edge,
+    ]);
     const actual = window!.getBounds();
-    if (Math.abs(actual.x - bounds.x) > 1 || Math.abs(actual.y - bounds.y) > 1 ||
-        Math.abs(actual.width - bounds.width) > 1 || Math.abs(actual.height - bounds.height) > 1) {
-      window!.setBounds(bounds, false);
+    if (key !== layoutKey || !appliedBounds || !rectsEqual(actual, appliedBounds)) {
+      // Replan after Windows moves or resizes the native window behind our back.
+      const placement = planTaskbarPlacement(slot, mapping, state.taskbarWidth, bounds => {
+        window!.setBounds(bounds, false);
+        const dip = window!.getBounds();
+        return { dip, physical: screen.dipToScreenRect(window!, dip) };
+      }, edge);
+      if (!placement) { hideWindow(); return; }
+      contentOffsetY = placement.contentOffsetY;
+      appliedBounds = placement.applied;
+      layoutKey = key;
     }
-    const foreground = probe?.foreground ?? '';
+    send();
+    const foreground = probe.foreground ?? '';
     const needsRaise = !window!.isVisible() || foreground !== lastForeground || Date.now() - lastRaisedAt > 2000;
     if (!window!.isVisible()) window!.showInactive();
     if (needsRaise && !menuOpen) {
@@ -47,7 +111,6 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
       window!.moveTop();
       lastRaisedAt = Date.now(); lastForeground = foreground;
     }
-    send();
   };
   const stopWorker = () => {
     clearTimeout(retry); retry = undefined;
@@ -71,14 +134,14 @@ export function setupTaskbarLyrics(main: BrowserWindow, origin: string, preload:
       if (buffer.length > 512_000) { buffer = ''; probe = null; present(); return; }
       const lines = buffer.split('\n'); buffer = lines.pop() ?? '';
       for (const line of lines) {
-        try {
-          const raw: unknown = JSON.parse(line.trim());
-          const now = Date.now();
-          const parsed = parseTaskbarProbe(raw);
-          probe = parsed ?? retainTaskbarProbe(probe, raw, lastValidAt, now);
-          if (parsed) lastValidAt = now;
-          lastPacket = now;
-        } catch { /* Wait for another complete packet instead of blinking. */ }
+        let raw: unknown;
+        try { raw = JSON.parse(line.trim()); } catch { continue; }
+        const normalized = normalizeProbe(raw);
+        const now = Date.now();
+        const parsed = parseTaskbarProbe(normalized);
+        probe = parsed ?? retainTaskbarProbe(probe, normalized, lastValidAt, now);
+        if (parsed) lastValidAt = now;
+        lastPacket = now;
       }
       present();
     });

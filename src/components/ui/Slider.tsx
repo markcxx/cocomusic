@@ -114,7 +114,7 @@ export function Slider({ value, max, onChange, onCommit, label, formatValue, ren
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={max}
-      aria-valuenow={Math.round(shown)}
+      aria-valuenow={Number(shown.toFixed(2))}
       aria-valuetext={format(shown)}
       aria-orientation={orientation}
       onPointerDown={onPointerDown}

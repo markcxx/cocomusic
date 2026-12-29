@@ -182,6 +182,7 @@ export interface Settings {
   taskbarWidth: number;
   taskbarPosition: 'auto' | 'left' | 'right';
   taskbarFontSize: number;
+  taskbarFontWeight: 400 | 700;
   taskbarTranslation: boolean;
   taskbarCustomColors: boolean;
   taskbarTextColor: string;
@@ -259,6 +260,7 @@ export const DEFAULT_SETTINGS: Settings = {
   taskbarWidth: 340,
   taskbarPosition: 'auto',
   taskbarFontSize: 14,
+  taskbarFontWeight: 400,
   taskbarTranslation: true,
   taskbarCustomColors: false,
   taskbarTextColor: '#626771',
@@ -322,7 +324,7 @@ const RULES: Record<keyof Settings, Rule> = {
   lyricsLayout: oneOf('standard', 'centered', 'lyrics'), lyricsVisualizer: oneOf(...VISUALIZER_TEMPLATES), lyricsVinylEffect: oneOf('none', 'lines', 'glow'), lyricsVisualizerColor: oneOf('blue', 'cover', 'white', 'accent', 'aurora', 'custom'), lyricsVisualizerCustomColor: { type: 'hex' },
   toastOnTrackChange: bool,
   showTray: bool, trayLyrics: bool, menuBarText: oneOf('white', 'black', 'auto'),
-  taskbarLyrics: bool, taskbarWidth: num(180, 560), taskbarPosition: oneOf('auto', 'left', 'right'), taskbarFontSize: num(12, 18), taskbarTranslation: bool,
+  taskbarLyrics: bool, taskbarWidth: num(180, 560), taskbarPosition: oneOf('auto', 'left', 'right'), taskbarFontSize: num(12, 18), taskbarFontWeight: oneOf(400, 700), taskbarTranslation: bool,
   taskbarCustomColors: bool, taskbarTextColor: { type: 'hex' }, taskbarHighlightColor: { type: 'hex' },
 };
 

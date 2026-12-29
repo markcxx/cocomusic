@@ -17,20 +17,32 @@
   user-select: none;
   -webkit-app-region: no-drag;
   font-family: "Segoe UI", var(--font-sans);
+}
+/* Hover card stays inside the taskbar strip when Windows forces the window taller than the bar. */
+.capsule::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 4px 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px transparent;
+  pointer-events: none;
   transition: background-color 180ms ease, box-shadow 180ms ease;
 }
-.capsule:hover, .capsule:has(:focus-visible) {
+.capsule:hover::before, .capsule:has(:focus-visible)::before {
   background: rgba(var(--surface-pinned-rgb), 0.72);
   box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.09);
 }
+.capsule > * { position: relative; z-index: 1; }
 .capsule button { display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
-.artwork { flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--radius-xs); overflow: hidden; }
+.artwork { flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--radius-xs); overflow: hidden; transform: translateY(var(--taskbar-content-offset-y, 0px)); }
 .artwork img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.content { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+.content { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; overflow: hidden; transform: translateY(var(--taskbar-content-offset-y, 0px)); }
 .copy { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; }
 .words { width: 100%; min-width: 0; }
 .viewport { overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 10px), transparent); }
-.line { display: block; width: max-content; font-size: var(--lyric-size, 14px); font-weight: 400; line-height: 1.2; white-space: nowrap; color: transparent; background-image: linear-gradient(90deg, var(--taskbar-highlight) var(--taskbar-progress), var(--taskbar-text) var(--taskbar-progress)); background-clip: text; transition: transform 200ms linear, --taskbar-progress 200ms linear; }
+.line { display: block; width: max-content; font-size: var(--lyric-size, 14px); font-weight: var(--lyric-weight, 400); line-height: 1.2; white-space: nowrap; color: transparent; background-image: linear-gradient(90deg, var(--taskbar-highlight) var(--taskbar-progress), var(--taskbar-text) var(--taskbar-progress)); background-clip: text; transition: transform 200ms linear, --taskbar-progress 200ms linear; }
 .secondary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--taskbar-text); opacity: 0.78; font-size: var(--fs-xs); font-weight: 400; line-height: 1.2; }
 .controls { display: flex; align-items: center; justify-content: flex-start; flex-shrink: 0; width: 112px; max-width: 0; height: 100%; overflow: hidden; opacity: 0; gap: var(--space-0_5); pointer-events: none; transition: max-width 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease; }
 .controls button { flex-shrink: 0; width: 26px; height: 27px; border-radius: var(--radius-xs); transition: background-color 130ms ease, transform 100ms ease; }

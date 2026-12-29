@@ -30,8 +30,9 @@ export function TaskbarLyrics() {
     update();
     const observer = new ResizeObserver(update);
     if (viewport.current) observer.observe(viewport.current);
+    if (text.current) observer.observe(text.current);
     return () => observer.disconnect();
-  }, [line, progress, prefs.taskbarFontSize]);
+  }, [line, progress, prefs.taskbarFontSize, prefs.taskbarFontWeight]);
   const send = (action: string) => window.coco?.tray.action(action);
   const secondary = state?.lyric
     ? prefs.taskbarTranslation && state.lyricTranslation ? state.lyricTranslation : [state.title, state.artist].filter(Boolean).join(' · ')
@@ -39,6 +40,8 @@ export function TaskbarLyrics() {
   const cover = state?.cover && state.cover !== failedCover ? state.cover : '/images/logo.svg';
   const colors: CSSProperties = {
     '--lyric-size': `${prefs.taskbarFontSize}px`,
+    '--lyric-weight': prefs.taskbarFontWeight,
+    '--taskbar-content-offset-y': `${state?.taskbarContentOffsetY ?? 0}px`,
     '--taskbar-text': prefs.taskbarCustomColors ? prefs.taskbarTextColor : state?.taskbarDark ? '#bdc2cb' : '#626771',
     '--taskbar-highlight': prefs.taskbarCustomColors ? prefs.taskbarHighlightColor : state?.taskbarDark ? '#75baff' : '#0078d4',
   } as CSSProperties;
