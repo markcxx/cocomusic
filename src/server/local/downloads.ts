@@ -6,22 +6,23 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
-import { parseFile } from 'music-metadata';
 import { catalog } from '../music';
-import { AUDIO_QUALITIES, type AudioQuality, type CatalogTrack } from '../music/types';
-import { AUDIO_TYPES, extensionOf, safeFileName } from './formats';
+import { AUDIO_QUALITIES, type AudioQuality, type CatalogTrack, type DownloadSource } from '../music/types';
+import { AUDIO_EXTENSIONS, AUDIO_TYPES, extensionOf, safeFileName } from './formats';
 import { addFiles, removeTrack, trackId } from './library';
 import { clipLyrics, toLrc } from './lrc-writer';
 import { database } from '../db/database';
 import { transaction } from '../db/sql';
 import { putDownloadJob, readDownloadJob, readDownloadJobs, readDownloadSettings, writeDownloadSettings } from './rows';
 import { embedMetadata } from './metadata';
-import type { DownloadOptions } from '../../lib/download-quality';
-import { assertDownloadAccess, resolveDownload } from './download-quality';
+import { isDownloadFormat, type DownloadFormat, type DownloadOptions } from '../../lib/download-quality';
+import { assertDownloadAccess, resolveDownload, resolveListening, sourceFormat } from './download-quality';
+import { prepareAudio, probeAudio } from './transcode';
+import { validatePreviewFile } from './preview';
 
 /**
  * Download manager. Jobs run in this server process (so they continue while
- * the UI navigates), two at a time, written to `<name>.part` then renamed.
+ * the UI navigates), two at a time, staged in `<name>.part` then renamed.
  * Finished files join the local library, with a sidecar .lrc when lyrics exist.
  * Jobs and settings live in coco.db (download_jobs, kv `downloads:settings`).
  */
@@ -60,6 +61,7 @@ export type FileNaming = 'artist-title' | 'title-artist' | 'title';
 export interface DownloadSettings {
   folder: string;
   quality: AudioQuality;
+  format: DownloadFormat;
   naming: FileNaming;
   /** Write a same-name .lrc next to the song. */
   lyrics: boolean;
@@ -70,7 +72,7 @@ export interface DownloadSettings {
 }
 
 const defaultFolder = () => path.join(os.homedir(), 'Music', 'CoCo Music');
-export const DEFAULT_DOWNLOAD_SETTINGS: Omit<DownloadSettings, 'folder'> = { quality: 'exhigh', naming: 'artist-title', lyrics: false, allowTrial: false, concurrency: 2 };
+export const DEFAULT_DOWNLOAD_SETTINGS: Omit<DownloadSettings, 'folder'> = { quality: 'exhigh', format: 'original', naming: 'artist-title', lyrics: false, allowTrial: false, concurrency: 2 };
 /** Saved settings over the defaults (older versions only stored `folder`). */
 const currentSettings = (): DownloadSettings => ({ folder: defaultFolder(), ...DEFAULT_DOWNLOAD_SETTINGS, ...readDownloadSettings(database()) });
 const allJobs = () => readDownloadJobs(database());
@@ -109,52 +111,73 @@ function progress(id: string, received: number, total: number) {
   if (now - (lastWrite.get(id) ?? 0) > 2000) { lastWrite.set(id, now); update(id, { received, total }); }
 }
 
-/** A path that does not exist yet: "name.mp3", "name (2).mp3", … */
+/** Audio files of different formats need distinct stems for their .lrc sidecars. */
 function uniquePath(folder: string, base: string, ext: string) {
   for (let index = 1; index < 1000; index += 1) {
-    const candidate = path.join(folder, `${base}${index === 1 ? '' : ` (${index})`}.${ext}`);
-    if (!existsSync(candidate) && !existsSync(`${candidate}.part`)) return candidate;
+    const stem = path.join(folder, `${base}${index === 1 ? '' : ` (${index})`}`);
+    if (existsSync(`${stem}.part`) || existsSync(`${stem}.lrc`)) continue;
+    if (ext !== 'lrc' && AUDIO_EXTENSIONS.some(type => existsSync(`${stem}.${type}`))) continue;
+    return `${stem}.${ext}`;
   }
-  return path.join(folder, `${base}-${Date.now()}.${ext}`);
+  return path.join(folder, `${base}-${randomBytes(6).toString('hex')}.${ext}`);
 }
 
 async function run(job: DownloadJob) {
   const controller = new AbortController();
   running.set(job.id, controller);
   update(job.id, { status: 'downloading', error: undefined, received: 0, total: 0 });
-  let partFile: string | undefined;
+  let staging: string | undefined;
+  let completion: Partial<DownloadJob>;
   try {
     const provider = catalog(job.source);
     const settings = currentSettings();
     const options = job.options ?? { quality: settings.quality, lyrics: settings.lyrics, allowTrial: settings.allowTrial, allowFallback: true };
-    const source = await resolveDownload(provider, job.songId, options.quality, options.allowTrial);
-    assertDownloadAccess(source, options);
+    const source: DownloadSource = options.listening
+      ? await resolveListening(provider, job.songId)
+      : await resolveDownload(provider, job.songId, options.quality, options.allowTrial);
+    if (!options.listening) assertDownloadAccess(source, options);
     controller.signal.throwIfAborted();
     const response = await fetch(source.url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]) });
     if (!response.ok || !response.body) throw new Error(`下载失败（${response.status}）`);
-    const urlExt = extensionOf(new URL(source.url).pathname);
     const mime = response.headers.get('content-type')?.split(';')[0];
-    const ext = Object.hasOwn(AUDIO_TYPES, urlExt) ? urlExt : Object.entries(AUDIO_TYPES).find(([, type]) => type === mime)?.[0] ?? 'mp3';
+    const original = sourceFormat(source) ?? Object.entries(AUDIO_TYPES).find(([, type]) => type === mime)?.[0] ?? 'mp3';
+    const targetFormat = options.format && options.format !== 'original' ? options.format : undefined;
+    const ext = targetFormat ?? original;
     mkdirSync(settings.folder, { recursive: true });
     const target = uniquePath(settings.folder, safeFileName(`${baseName(job, settings.naming)}${source.trial ? '（试听）' : ''}`), ext);
     update(job.id, { trial: source.trial, level: source.level });
-    partFile = `${target}.part`;
+    // Reserve the name before the next async operation, even for simultaneous
+    // downloads with the same title. Only this job's files are visible to FFmpeg.
+    const directory = target.slice(0, -ext.length) + 'part';
+    mkdirSync(directory, { mode: 0o700 });
+    staging = directory;
+    const partFile = path.join(directory, 'source.part');
 
     const total = Number(response.headers.get('content-length')) || 0;
     let received = 0;
     const counter = Readable.fromWeb(response.body as unknown as WebReadableStream);
     counter.on('data', (chunk: Buffer) => { received += chunk.length; progress(job.id, received, total); });
     await pipeline(counter, createWriteStream(partFile, { mode: 0o644 }), { signal: controller.signal });
-    if (source.trial) {
-      const { format } = await parseFile(partFile, { duration: true, skipCovers: true }).catch(() => ({ format: { duration: undefined } }));
-      if (!format.duration || format.duration > source.trial.end - source.trial.start + 1) {
-        throw new Error('无法确认音频与平台标记的试听片段一致');
+    if (source.trial) await validatePreviewFile(partFile, source, received);
+    if (options.listening) {
+      source.assertAccount?.();
+      if (source.expectedBytes !== undefined && received !== source.expectedBytes) {
+        throw new Error('畅听音源文件大小与平台返回的信息不符，请重新检测');
+      }
+      const info = await probeAudio(partFile).catch(() => null);
+      const duration = source.duration;
+      if (!info?.duration || !duration || info.type !== original || Math.abs(info.duration - duration) > 2) {
+        throw new Error('无法确认畅听音源的格式与完整时长，请重新检测');
       }
     }
-    const metadataWarning = await embedMetadata(partFile, ext, job, controller.signal);
+    const audio = targetFormat ? await prepareAudio(partFile, targetFormat, source.level, controller.signal, job) : partFile;
+    const metadataWarning = ext === 'webm' && audio !== partFile
+      ? (job.cover ? 'WebM 已写入歌曲信息，不支持嵌入封面' : undefined)
+      : await embedMetadata(audio, ext, job, controller.signal);
+    const savedSize = (await stat(audio)).size;
     controller.signal.throwIfAborted();
-    await rename(partFile, target);
-    partFile = undefined;
+    source.assertAccount?.();
+    await rename(audio, target);
 
     // Lyrics are a bonus; a failure here never fails the download. A clip's
     // lyrics are shifted onto its own timeline so they stay in sync.
@@ -163,24 +186,26 @@ async function run(job: DownloadJob) {
         const full = await provider.lyrics(job.songId);
         const lyrics = source.trial ? clipLyrics(full, source.trial.start, source.trial.end) : full;
         const lrc = toLrc(lyrics, job);
-        if (lrc) await writeFile(target.slice(0, -ext.length) + 'lrc', lrc, 'utf8');
+        if (lrc) await writeFile(target.slice(0, -ext.length) + 'lrc', lrc, { encoding: 'utf8', flag: 'wx' });
       } catch { /* no lyrics */ }
     }
 
     // A trial file must not borrow the full song's online lyrics later (times differ).
     const [local] = await addFiles([target], { remoteId: job.songId, source: job.source, trial: Boolean(source.trial) });
-    update(job.id, { status: 'done', metadataWarning, path: target, localId: local?.id ?? trackId(target), received, total: total || received, finishedAt: Date.now() });
+    completion = { status: 'done', metadataWarning, path: target, localId: local?.id ?? trackId(target), received: savedSize, total: savedSize };
   } catch (error) {
-    if (partFile) await rm(partFile, { force: true }).catch(() => undefined);
     const canceled = controller.signal.aborted;
     const message = error instanceof Error ? error.message : String(error);
-    update(job.id, { status: canceled ? 'canceled' : 'failed', error: canceled ? undefined : (/timeout/i.test(message) ? '下载超时' : message), finishedAt: Date.now() });
+    completion = { status: canceled ? 'canceled' : 'failed', error: canceled ? undefined : (/timeout/i.test(message) ? '下载超时' : message) };
   } finally {
+    if (staging) await rm(staging, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     running.delete(job.id);
     live.delete(job.id);
     lastWrite.delete(job.id);
-    pump();
   }
+  // Publish the saved size only once network progress and temporary files are gone.
+  update(job.id, { ...completion, finishedAt: Date.now() });
+  pump();
 }
 
 function pump() {
@@ -206,13 +231,16 @@ export async function listDownloads() {
 /** Skip active jobs and existing files of the selected quality; allow a new quality. */
 export function enqueue(tracks: CatalogTrack[], options?: DownloadOptions) {
   resumeOnce();
+  const format = options?.format ?? 'original';
   const requested = new Set(tracks.map(track => `${track.source}:${track.id}`));
   const jobs = indexedJobs();
   const active = new Set(jobs
     .filter(job => {
       if (job.status === 'queued' || job.status === 'downloading') return true;
-      const sameQuality = !options || (job.level === options.quality && (!job.trial || options.allowTrial));
+      const sameQuality = !options || options.listening || (job.level === options.quality && (!job.trial || options.allowTrial));
       if (job.status !== 'done' || !sameQuality || !job.path || !requested.has(`${job.source}:${job.songId}`)) return false;
+      if (Boolean(options?.listening) !== Boolean(job.options?.listening)) return false;
+      if (format !== (job.options?.format ?? 'original') && format !== extensionOf(job.path)) return false;
       try { return statSync(job.path).isFile(); } catch { return false; }
     })
     .map(job => `${job.source}:${job.songId}`));
@@ -239,9 +267,11 @@ export function enqueue(tracks: CatalogTrack[], options?: DownloadOptions) {
   }
   const db = database();
   transaction(db, () => {
-    // A new job replaces the song's earlier record; batch order is kept (the last song ends up on top).
-    const replaced = db.prepare('DELETE FROM download_jobs WHERE source = ? AND song_id = ?');
-    for (const job of fresh) { replaced.run(job.source, job.songId); putDownloadJob(db, job); }
+    // Preserve separate records for different formats and playback modes.
+    const replaced = db.prepare(`DELETE FROM download_jobs WHERE source = ? AND song_id = ?
+      AND COALESCE(CASE WHEN json_valid(data) THEN json_extract(data, '$.options.format') END, 'original') = ?
+      AND COALESCE(CASE WHEN json_valid(data) THEN json_extract(data, '$.options.listening') END, 0) = ?`);
+    for (const job of fresh) { replaced.run(job.source, job.songId, format, options?.listening ? 1 : 0); putDownloadJob(db, job); }
     // Drop the oldest finished entries beyond the history cap.
     const finished = allJobs().filter(job => job.status !== 'queued' && job.status !== 'downloading');
     const drop = db.prepare('DELETE FROM download_jobs WHERE id = ?');
@@ -291,6 +321,7 @@ export function setFolder(folder: string) {
 /** Validated partial update of the non-folder settings. */
 export function updateSettings(patch: Record<string, unknown>) {
   const next = currentSettings();
+  if (isDownloadFormat(patch.format)) next.format = patch.format;
   if (typeof patch.quality === 'string' && AUDIO_QUALITIES.includes(patch.quality as AudioQuality)) next.quality = patch.quality as AudioQuality;
   if (patch.naming === 'artist-title' || patch.naming === 'title-artist' || patch.naming === 'title') next.naming = patch.naming;
   if (typeof patch.lyrics === 'boolean') next.lyrics = patch.lyrics;

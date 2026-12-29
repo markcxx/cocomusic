@@ -4,7 +4,7 @@ import type { DownloadJob, DownloadSettings } from '@/server/local/downloads';
 import type { LocalTrack } from '@/server/local/library';
 import type { CatalogTrack, Lyrics } from '@/server/music/types';
 import type { Track } from '@/types/music';
-import type { DownloadOptions, DownloadQualityOption } from './download-quality';
+import type { ConverterStatus, DownloadChoices, DownloadOptions } from './download-quality';
 
 export type { DownloadJob, DownloadSettings, DownloadStatus, FileNaming } from '@/server/local/downloads';
 export type { LocalTrack } from '@/server/local/library';
@@ -29,9 +29,10 @@ export const localApi = {
 
 export const downloadsApi = {
   lyrics: (track: CatalogTrack) => call<{ path: string }>('/api/downloads', { action: 'lyrics', track }),
-  list: () => call<{ settings: DownloadSettings; jobs: DownloadJob[] }>('/api/downloads'),
+  list: () => call<{ settings: DownloadSettings; jobs: DownloadJob[]; converter: ConverterStatus }>('/api/downloads'),
+  converter: (action: 'install-converter' | 'cancel-converter' | 'remove-converter') => call<{ ok: true }>('/api/downloads', { action }),
   updateSettings: (settings: Partial<Omit<DownloadSettings, 'folder'>>) => call<{ settings: DownloadSettings }>('/api/downloads', { action: 'settings', settings }),
-  qualities: (track: CatalogTrack, allowTrial: boolean) => call<{ options: DownloadQualityOption[] }>('/api/downloads', { action: 'qualities', track, allowTrial }),
+  qualities: (track: CatalogTrack, allowTrial: boolean) => call<DownloadChoices>('/api/downloads', { action: 'qualities', track, allowTrial }),
   add: (tracks: CatalogTrack[], options: DownloadOptions) => call<{ added: number; skipped: number }>('/api/downloads', { action: 'add', tracks, options }),
   cancel: (id: string) => call<{ ok: true }>('/api/downloads', { action: 'cancel', id }),
   retry: (id: string) => call<{ ok: true }>('/api/downloads', { action: 'retry', id }),

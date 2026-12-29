@@ -11,7 +11,7 @@ import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
 import { Button, ConfirmDialog, IconButton, toast } from '@/components/ui';
 import { downloadsApi, localToTrack, type DownloadJob } from '@/lib/local-client';
 import { cn } from '@/lib/cn';
-import { QUALITY_LABELS } from '@/lib/download-quality';
+import { formatLabel, QUALITY_LABELS } from '@/lib/download-quality';
 import type { AudioQuality } from '@/server/music/types';
 import type { Track } from '@/types/music';
 import { downloads, useDownloads } from './download-store';
@@ -37,18 +37,21 @@ function JobState({ job }: { job: DownloadJob }) {
     return (
       <span className={styles.done}>
         已完成 · {size(job.total)}
-        {job.level && <> · {QUALITY_LABELS[job.level as AudioQuality] ?? job.level}</>}
+        {job.options?.listening && <> · 畅听音源</>}
+        {job.options?.format && job.options.format !== 'original' && <> · {formatLabel(job.options.format)}</>}
+        {job.level && <> · {job.options?.format && job.options.format !== 'original' ? '源音质 ' : ''}{QUALITY_LABELS[job.level as AudioQuality] ?? job.level}</>}
         {job.metadataWarning && <em data-tooltip={job.metadataWarning}>标签未完整写入</em>}
-        {job.trial && <em className={styles.trialTag} data-tooltip={`仅试听片段（${Math.round(job.trial.end - job.trial.start)} 秒），账号有完整播放权限时可重新下载`}>试听</em>}
+        {job.trial && <em className={styles.trialTag} data-tooltip={`仅试听片段（${Math.round(job.trial.end - job.trial.start)} 秒），账号有整曲下载权限时可重新下载`}>试听</em>}
       </span>
     );
   }
   if (job.status === 'failed') return <span className={styles.failed} data-tooltip={job.error}>失败：{job.error ?? '未知错误'}</span>;
   if (job.status === 'canceled') return <span>已取消</span>;
   const ratio = job.total ? job.received / job.total : 0;
+  const processing = job.options?.format && job.options.format !== 'original' && ratio >= 1;
   return (
     <>
-      <span>{job.status === 'queued' ? '等待中' : job.total ? `${size(job.received)} / ${size(job.total)} · ${Math.round(ratio * 100)}%` : '连接中…'}</span>
+      <span>{job.status === 'queued' ? '等待中' : processing ? '正在处理音频…' : job.total ? `${size(job.received)} / ${size(job.total)} · ${Math.round(ratio * 100)}%` : '连接中…'}</span>
       <span className={styles.bar}>
         <span className={cn(styles.barFill, (job.status === 'queued' || !job.total) && styles.barIndeterminate)} style={job.total ? { width: `${ratio * 100}%` } : undefined} />
       </span>

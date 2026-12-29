@@ -172,8 +172,20 @@ export interface SongSource {
    * Seconds within the full song; the stream itself starts at `start`.
    */
   trial?: { start: number; end: number };
+  /** When provided, the expected size of the platform's preview in bytes. */
+  trialBytes?: number;
+  /** Duration of the full recording in seconds when independently verified. */
+  duration?: number;
+  /** Audio extension reported by the platform when the URL is opaque. */
+  format?: string;
   /** Chorus / climax highlight segment (seconds within the full song), when reported upstream. */
   chorus?: { start: number; end: number };
+}
+
+/** Private grant checks stay in the server process and out of the job history. */
+export interface DownloadSource extends SongSource {
+  expectedBytes?: number;
+  assertAccount?: () => void;
 }
 
 export interface LyricLine {
@@ -247,6 +259,8 @@ export interface CatalogProvider {
   songSource(id: string, quality?: AudioQuality): Promise<SongSource>;
   /** Dedicated download entitlement endpoint, when the platform exposes one. */
   downloadSource?(id: string, quality?: AudioQuality): Promise<SongSource>;
+  /** Optional, explicitly selected member listening source with a fixed quality. */
+  listeningSource?(id: string): Promise<DownloadSource>;
   lyrics(id: string): Promise<Lyrics>;
   songStats(id: string): Promise<SongStats>;
   comments(id: string, sort: CommentSort, cursor: string | undefined, limit: number, target?: CommentTarget): Promise<CommentPage>;

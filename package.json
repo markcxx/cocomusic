@@ -1,7 +1,7 @@
 {
   "name": "cocomusic",
   "productName": "CoCo Music",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "description": "CoCo Music 多平台音乐桌面播放器",
   "author": "markcxx",
@@ -26,6 +26,7 @@
     "preview:menus": "node --experimental-strip-types --no-warnings scripts/preview-system-menus.mjs",
     "typecheck": "tsc --noEmit && tsc -p electron/tsconfig.json --noEmit",
     "test": "node --import tsx --no-warnings --test \"src/**/*.test.ts\" \"electron/**/*.test.ts\"",
+    "test:transcode": "node --import tsx --no-warnings --test src/server/local/transcode.integration.ts",
     "test:taskbar": "npm run build:electron && electron scripts/test-taskbar.cjs",
     "test:taskbar-lyrics": "npm run build && node scripts/test-taskbar-lyrics.cjs",
     "test:kugou:live": "node --import tsx scripts/check-kugou-live.ts",
@@ -33,6 +34,7 @@
     "icons": "node scripts/build-icons.mjs"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "0.13.0",
     "clsx": "2.1.1",
     "echarts": "^6.1.0",
     "framer-motion": "12.26.2",

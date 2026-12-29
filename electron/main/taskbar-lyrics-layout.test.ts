@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parseTaskbarProbe, retainTaskbarProbe, resolveTaskbarSlot, type TaskbarProbe } from './taskbar-lyrics-layout';
 
@@ -51,6 +52,40 @@ test('left-aligned Start/apps are avoided while centered Start leaves the screen
   assert.equal(resolveTaskbarSlot(leftAligned, 340, 'auto')!.x, 608);
   const widgets = { ...probe, occupied: [{ x: 0, y: 1032, width: 180, height: 48 }, ...probe.occupied] };
   assert.equal(resolveTaskbarSlot(widgets, 340, 'auto')!.x, 188);
+});
+
+test('Windows helper clips controls to the selected bar before measuring left-aligned apps', { skip: process.platform !== 'win32' }, () => {
+  const script = `
+$ErrorActionPreference = 'Stop'
+. ./build/windows/taskbar-layout.ps1
+function Button([double]$x, [double]$width, $id, $class) {
+  $rect = @{ IsEmpty=$false; Left=$x; Top=1032; Right=$x+$width; Bottom=1080; Width=$width; Height=48 }
+  return @{ Current=@{ IsOffscreen=$false; AutomationId=$id; ClassName=$class; ControlType=@{Id=50000}; BoundingRectangle=$rect } }
+}
+$bounds = @{x=0; y=1032; width=1920; height=48}
+$neighbour = @((Button -1920 44 StartButton ''), (Button -1876 480 TaskList ''))
+$elements = $neighbour + @(
+  (Button -0.5 44.5 StartButton '')
+  (Button 44 479.5 '' TaskListButton)
+  (Button 1711 209 '' SystemTray.NormalButton)
+)
+$native = @{Start=@{Left=0; Right=0; Top=0; Bottom=0}}
+@{
+  primary = Measure-TaskbarLayout $bounds $elements $native
+  missing = Measure-TaskbarLayout $bounds $neighbour $native
+  secondary = Measure-TaskbarLayout @{x=-1920; y=1032; width=1920; height=48} $neighbour @{}
+} | ConvertTo-Json -Depth 6 -Compress
+`;
+  const { primary, missing, secondary } = JSON.parse(execFileSync('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script,
+  ], { encoding: 'utf8', windowsHide: true }));
+  const measured = parseTaskbarProbe({ ...probe, centered: false, ...primary });
+  assert.deepEqual(measured?.content, { start: 0, end: 524 });
+  assert.equal(measured?.occupied.length, 3);
+  assert.deepEqual(resolveTaskbarSlot(measured, 400, 'auto'), { x: 532, y: 1036, width: 400, height: 40 });
+  assert.equal(resolveTaskbarSlot(measured, 400, 'right')?.x, 1303);
+  assert.equal(missing, null);
+  assert.deepEqual(secondary.content, { start: -1920, end: -1396 });
 });
 
 test('a transient UIA failure on app switching keeps stable geometry briefly without masking real hiding', () => {

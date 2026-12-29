@@ -129,6 +129,71 @@ test('song downloads default to audio only, embed artwork, preserve platforms, a
     await downloads.removeJob(qqJob.id, true);
     assert.equal(library.getTrack(qqJob.localId!), undefined);
 
+    await t.test('Kugou previews can retain a full-song Info header, but must match the granted byte range', async () => {
+      const clip = Buffer.from(audio);
+      const info = clip.indexOf('Info');
+      assert.ok(info > 0);
+      clip.writeUInt32BE(9781, info + 8);
+      clip.writeUInt32BE(4088475, info + 12);
+      const { kugouLiteProvider } = await import('../music/kugou/provider.ts');
+      const provider = kugouLiteProvider as Required<typeof kugouLiteProvider>;
+      t.mock.method(provider, 'downloadSource', async (id: string) => ({
+        id, url: 'https://example.test/clip.mp3', level: 'standard', trial: { start: 0, end: 0.16 },
+        trialBytes: id === 'short-clip' ? clip.length : clip.length - 10,
+      }));
+      const mock = t.mock.method(globalThis, 'fetch', async () => new Response(clip, { headers: { 'content-type': 'audio/mpeg' } }));
+      const items = ['short-clip', 'wrong-bytes'].map(id => ({ id, title: id, source: 'kugou-lite' as const, artist: 'Artist' }));
+      downloads.enqueue(items, { ...options, quality: 'standard', allowTrial: true, format: 'mp3' });
+      await wait(jobs => jobs.filter(job => job.source === 'kugou-lite').every(job => job.status === 'failed' || job.status === 'done'));
+      mock.mock.restore();
+      const { jobs } = await downloads.listDownloads();
+      const saved = jobs.find(job => job.songId === 'short-clip')!;
+      assert.equal(saved.status, 'done', saved.error);
+      assert.match(saved.path!, /（试听）\.mp3$/);
+      const result = await parseFile(saved.path!, { duration: true });
+      assert.ok(result.format.duration! > 0 && result.format.duration! < 1);
+      assert.equal(library.getTrack(saved.localId!)?.trial, true);
+      assert.match(jobs.find(job => job.songId === 'wrong-bytes')!.error!, /试听/);
+    });
+
+    await t.test('listening jobs keep prior previews and reject truncated files or account changes', async t => {
+      const { kugouLiteProvider } = await import('../music/kugou/provider.ts');
+      const provider = kugouLiteProvider as Required<typeof kugouLiteProvider>;
+      const track = { id: 'two-grants', title: 'two-grants', source: 'kugou-lite' as const, artist: 'Artist' };
+      t.mock.method(provider, 'downloadSource', async (id: string) => ({
+        id, url: 'https://example.test/clip.mp3', level: 'standard', trial: { start: 0, end: 0.16 },
+      }));
+      assert.equal(downloads.enqueue([track], { ...options, quality: 'standard', allowTrial: true }).added, 1);
+      await wait(jobs => jobs.some(job => job.songId === track.id && job.status === 'done' && job.trial));
+      const body = await readFile(new URL('./fixtures/silence.ogg', import.meta.url));
+      const granted = t.mock.method(provider, 'listeningSource', async (id: string) => ({
+        id, level: 'standard', format: 'ogg', duration: id === 'truncated' ? 255.5 : 0.1,
+        expectedBytes: id === 'bad-size' ? body.length + 1 : body.length,
+        assertAccount: () => { if (id === 'switched') throw new Error('账号已切换'); },
+        url: 'https://test/signed-stream?temporary=1',
+      }));
+      const mock = t.mock.method(globalThis, 'fetch', async () => new Response(body, { headers: { 'content-type': 'audio/ogg' } }));
+      const save = { ...options, quality: 'standard' as const, listening: true, format: 'original' as const };
+      assert.equal(downloads.enqueue([track], save).added, 1);
+      for (const id of ['truncated', 'bad-size', 'switched']) downloads.enqueue([{ ...track, id, title: id }], save);
+      await wait(jobs => jobs.filter(job => job.options?.listening).every(job => job.status === 'done' || job.status === 'failed'));
+      const { jobs } = await downloads.listDownloads();
+      assert.equal(granted.mock.callCount(), 4);
+      const saved = jobs.find(job => job.songId === track.id && job.options?.listening)!;
+      assert.equal(saved.status, 'done', saved.error);
+      assert.match(saved.path!, /two-grants\.ogg$/);
+      assert.equal(localToTrack(library.getTrack(saved.localId!)!).trialClip, undefined);
+      assert.equal((await parseFile(saved.path!)).format.codec, 'Vorbis I');
+      assert.match(jobs.find(job => job.songId === 'truncated')!.error!, /完整时长/);
+      assert.match(jobs.find(job => job.songId === 'bad-size')!.error!, /文件大小/);
+      assert.match(jobs.find(job => job.songId === 'switched')!.error!, /账号已切换/);
+      assert.equal(jobs.filter(job => job.songId === track.id).length, 2);
+      assert.equal(downloads.enqueue([track], save).skipped, 1);
+      assert.ok(!JSON.stringify(jobs).includes('signed-stream'));
+      assert.ok((await readdir(path.join(dir, 'saved'))).every(name => !name.endsWith('.part') && !/truncated|bad-size|switched/.test(name)));
+      mock.mock.restore();
+    });
+
     await t.test('keeps a permitted preview under its trial filename and rejects a mismarked full file', async () => {
       const resolve = async (id: string) => ({
         id, url: id === 'wrong-length' ? 'https://example.test/whole-song.wav' : 'https://example.test/song.mp3',

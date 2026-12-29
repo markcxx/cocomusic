@@ -1,4 +1,57 @@
 param([switch]$Once, [switch]$Diagnostics)
+
+# UI Automation can return elements on another monitor at the same Y coordinate.
+# Clip before combining the app buttons so a neighbouring bar cannot widen the row.
+function Get-TaskbarIntersection($bounds, $rect) {
+  $left = [Math]::Max([double]$bounds.x, [Math]::Floor([double]$rect.Left))
+  $right = [Math]::Min([double]($bounds.x+$bounds.width), [Math]::Ceiling([double]$rect.Right))
+  $top = [Math]::Max([double]$bounds.y, [Math]::Floor([double]$rect.Top))
+  $bottom = [Math]::Min([double]($bounds.y+$bounds.height), [Math]::Ceiling([double]$rect.Bottom))
+  if ($right -le $left -or $bottom -le $top) { return }
+  return @{x=[int]$left; y=[int]$top; width=[int]($right-$left); height=[int]($bottom-$top)}
+}
+
+function Measure-TaskbarLayout($bounds, $elements, $native) {
+  $occupied = New-Object System.Collections.ArrayList
+  $contentStart = [double]::PositiveInfinity
+  $contentEnd = [double]::NegativeInfinity
+  $hasStart = $false
+  foreach ($element in $elements) {
+    $current = $element.Current
+    if ($current.IsOffscreen) { continue }
+    $rect = $current.BoundingRectangle
+    $id = $current.AutomationId
+    $button = $current.ControlType.Id -in @(50000,50002,50004,50007,50011,50019)
+    $content = $current.ClassName -match 'TaskListButton' -or $id -match 'TaskList|StartButton|SearchButton|SearchBox|TaskView'
+    # Some Windows 11 tray controls have an empty AutomationId.
+    $tray = $current.ClassName -match '^SystemTray\.' -or $id -match 'Widgets|SystemTray|Notification|Clock|Chevron|ShowDesktop|Copilot'
+    if (-not ($button -or $content -or $tray)) { continue }
+    if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0 -or $rect.Width -gt $bounds.width*0.85) { continue }
+    $item = Get-TaskbarIntersection $bounds $rect
+    if (-not $item) { continue }
+    [void]$occupied.Add($item)
+    if ($id -eq 'StartButton') { $hasStart=$true }
+    if ($content -or ($button -and -not $tray)) {
+      $contentStart = [Math]::Min($contentStart, $item.x)
+      $contentEnd = [Math]::Max($contentEnd, ($item.x+$item.width))
+    }
+  }
+  foreach ($cls in $native.Keys) {
+    $item = Get-TaskbarIntersection $bounds $native[$cls]
+    if (-not $item) { continue }
+    [void]$occupied.Add($item)
+    if ($cls -eq 'Start') {
+      $hasStart = $true
+      $contentStart = [Math]::Min($contentStart, $item.x)
+      $contentEnd = [Math]::Max($contentEnd, ($item.x+$item.width))
+    }
+  }
+  if (-not $hasStart -or [double]::IsInfinity($contentStart)) { return $null }
+  return @{occupied=@($occupied); content=@{start=$contentStart; end=$contentEnd}}
+}
+
+# Import the geometry functions without connecting to Explorer.
+if ($MyInvocation.InvocationName -eq '.') { return }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 Add-Type -AssemblyName UIAutomationClient
@@ -62,7 +115,7 @@ do {
     try { $dark=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').SystemUsesLightTheme -ne 1 } catch {}
     $centered=$true
     try { $centered=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').TaskbarAl -ne 0 } catch {}
-    $fallback=@{available=$false;transient=$true;bar=$bounds;scale=[Math]::Max(1,[CoCoTaskbarProbe]::GetDpiForWindow($bar)/96.0);dark=$dark;centered=$centered;visible=([CoCoTaskbarProbe]::IsWindowVisible($bar) -and [CoCoTaskbarProbe]::Exposed($bar));fullscreen=[CoCoTaskbarProbe]::Fullscreen($bar);foreground=[CoCoTaskbarProbe]::GetForegroundWindow().ToInt64().ToString()}
+    $fallback=@{available=$false;transient=$true;bar=$bounds;scale=[Math]::Max(1.0,[CoCoTaskbarProbe]::GetDpiForWindow($bar)/96.0);dark=$dark;centered=$centered;visible=([CoCoTaskbarProbe]::IsWindowVisible($bar) -and [CoCoTaskbarProbe]::Exposed($bar));fullscreen=[CoCoTaskbarProbe]::Fullscreen($bar);foreground=[CoCoTaskbarProbe]::GetForegroundWindow().ToInt64().ToString()}
     if ($Diagnostics) {
       $child=[CoCoTaskbarProbe]::GetWindow($bar,5)
       while ($child -ne [IntPtr]::Zero) {
@@ -72,9 +125,6 @@ do {
         $child=[CoCoTaskbarProbe]::GetWindow($child,2)
       }
     }
-    $occupied = New-Object System.Collections.ArrayList
-    $contentStart = [double]::PositiveInfinity
-    $contentEnd = [double]::NegativeInfinity
     # Query only Explorer's XAML/rebar subtree. Never enumerate Chromium child
     # windows embedded by other applications in Shell_TrayWnd.
     $bridges=New-Object System.Collections.ArrayList
@@ -97,40 +147,21 @@ do {
       foreach ($node in $nodes) { [void]$elements.Add($node) }
       if ($Diagnostics) { [Console]::Error.WriteLine("Bridge: $bridge; elements: $($nodes.Count)") }
     }
-    $hasStart=$false
-    foreach ($element in $elements) {
-      $current = $element.Current
-      if ($current.IsOffscreen) { continue }
-      $rect = $current.BoundingRectangle
-      $id = $current.AutomationId
-      $button = $current.ControlType.Id -in @(50000,50002,50004,50007,50011,50019)
-      $content = $current.ClassName -match 'TaskListButton' -or $id -match 'TaskList|StartButton|SearchButton|SearchBox|TaskView'
-      if ($id -eq 'StartButton') { $hasStart=$true }
-      if (-not $button -and -not $content -and $id -notmatch 'Widgets|SystemTray|Notification|Clock') { continue }
-      if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0 -or $rect.Width -gt $bounds.width*0.85) { continue }
-      if ($rect.Y -ge $bounds.y+$bounds.height -or $rect.Bottom -le $bounds.y) { continue }
-      $item = @{x=[int][Math]::Floor($rect.X); y=[int][Math]::Floor($rect.Y); width=[int][Math]::Ceiling($rect.Width); height=[int][Math]::Ceiling($rect.Height)}
-      [void]$occupied.Add($item)
-      if ($content -or ($button -and $id -notmatch 'SystemTray|Widgets|Notification|Clock|Chevron|ShowDesktop|Copilot')) {
-        $contentStart = [Math]::Min($contentStart,$rect.X)
-        $contentEnd = [Math]::Max($contentEnd,$rect.Right)
-      }
-    }
     # Native notification area and start button on Windows 10.
+    $native=@{}
     foreach ($cls in @('TrayNotifyWnd','Start')) {
       $child=[CoCoTaskbarProbe]::Child($bar,[IntPtr]::Zero,$cls)
       if ($child -ne [IntPtr]::Zero -and [CoCoTaskbarProbe]::IsWindowVisible($child)) {
-        $native=Rect-Object ([CoCoTaskbarProbe]::Rect($child))
-        [void]$occupied.Add($native)
-        if ($cls -eq 'Start') { $hasStart=$true; $contentStart=[Math]::Min($contentStart,$native.x); $contentEnd=[Math]::Max($contentEnd,$native.x+$native.width) }
+        $native[$cls]=[CoCoTaskbarProbe]::Rect($child)
       }
     }
-    $available = $hasStart -and -not [double]::IsInfinity($contentStart) -and $bounds.width -gt $bounds.height -and [CoCoTaskbarProbe]::Exposed($bar)
+    $layout = Measure-TaskbarLayout $bounds $elements $native
     $packet=@{}+$fallback
-    $packet.available=$available
-    $packet.occupied=@($occupied)
-    $packet.content=@{start=$contentStart;end=$contentEnd}
-    if (-not $available) { $packet.content=@{start=0;end=0} }
+    if ($layout -and $bounds.width -gt $bounds.height -and [CoCoTaskbarProbe]::Exposed($bar)) {
+      $packet.available=$true
+      $packet.occupied=$layout.occupied
+      $packet.content=$layout.content
+    }
     [Console]::WriteLine(($packet | ConvertTo-Json -Depth 5 -Compress))
   } catch {
     if ($Once) { [Console]::Error.WriteLine($_.Exception.Message) }

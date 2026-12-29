@@ -61,10 +61,12 @@ async function readTags(file: string) {
     const { parseFile } = await import('music-metadata');
     const meta = await parseFile(file, { duration: true, skipCovers: false });
     const { common, format } = meta;
+    // FFmpeg's WebM muxer stores ALBUM as a track tag, not an album-level TITLE.
+    const album = common.album ?? meta.native.matroska?.find(tag => tag.id === 'track:ALBUM')?.value;
     return {
       title: common.title?.trim(),
       artist: (common.artists?.join(' / ') || common.artist || '').trim(),
-      album: common.album?.trim() || undefined,
+      album: typeof album === 'string' ? album.trim() || undefined : undefined,
       duration: format.duration ? Math.round(format.duration) : undefined,
       hasCover: Boolean(common.picture?.length),
     };

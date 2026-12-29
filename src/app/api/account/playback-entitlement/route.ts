@@ -14,9 +14,7 @@ export function GET(request: Request) {
       const user = session.get(source)?.cookie.userid;
       if (!user) return { active: false };
       const value = await conceptMembership();
-      const today = conceptToday();
-      const expiryDay = value.expiresAt?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-      const active = value.claimedDay === today || ((value.vipType ?? 0) > 0 && (!expiryDay || expiryDay >= today));
+      const active = value.claimedDay === conceptToday() || value.active === true;
       return { active: session.get(source)?.cookie.userid === user && active };
     }
     const profile = await account(source).profile(true);

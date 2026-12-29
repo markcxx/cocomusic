@@ -1,9 +1,22 @@
 import { PlaybackUnavailableError } from '../errors';
 import { inflateSync } from 'node:zlib';
 import { attachWords, buildLyrics, parseWordLyrics } from '../lrc';
-import type { AudioQuality, CommentPage, CommentSort, CommentTarget, Lyrics, SongComment, SongSource, SongStats } from '../types';
+import type { AudioQuality, CommentPage, CommentSort, CommentTarget, DownloadSource, Lyrics, SongComment, SongSource, SongStats } from '../types';
 import { createKugouClient, KugouError, type KugouClient } from './client';
 import { image, num, record, rows, splitSongKey, text, type Raw } from './mappers';
+import { requireListeningPlan } from './membership';
+
+/** Share concurrent quality probes only. A subsequent download must be authorised again. */
+function pendingRequests<T>() {
+  const pending = new Map<string, Promise<T>>();
+  return (key: string, load: () => Promise<T>) => {
+    const current = pending.get(key);
+    if (current) return current;
+    const request = load().finally(() => pending.delete(key));
+    pending.set(key, request);
+    return request;
+  };
+}
 
 /**
  * Kugou's `hash_offset` describes the free preview clip, which often just cuts
@@ -39,6 +52,11 @@ export function mapKugouStream(id: string, json: Raw, url: string): SongSource {
   const start = num(offset.start_ms) ?? 0;
   const end = num(offset.end_ms) ?? 0;
   const isTrial = Number(offset.file_type) === 0 && end > start;
+  const firstByte = num(offset.start_byte);
+  const lastByte = num(offset.end_byte);
+  const trialBytes = isTrial && firstByte !== undefined && lastByte !== undefined &&
+    Number.isSafeInteger(firstByte) && Number.isSafeInteger(lastByte) && firstByte >= 0 && lastByte > firstByte
+    ? lastByte - firstByte + 1 : undefined;
   const chorus = !isTrial ? extractKugouChorus(offset, seconds) : undefined;
   return {
     id,
@@ -46,6 +64,7 @@ export function mapKugouStream(id: string, json: Raw, url: string): SongSource {
     level,
     bitrate,
     trial: isTrial ? { start: start / 1000, end: end / 1000 } : undefined,
+    ...(trialBytes ? { trialBytes } : {}),
     ...(chorus ? { chorus } : {}),
   };
 }
@@ -87,10 +106,10 @@ export function createKugouPlayback(client: KugouClient = createKugouClient()) {
   }
 
   async function streamUrl(hash: string, albumId: string, albumAudioId: string, quality: string, freePart: boolean, behavior: 'play' | 'download' = 'play') {
-    const { mid, userid } = device();
+    const { mid, userid, token } = device();
     const config = client.config;
     let auth: Raw = {};
-    if (SOURCE === 'kugou-lite' && device().token && behavior === 'play') {
+    if (SOURCE === 'kugou-lite' && token && behavior === 'play') {
       const user = await kugouRequest<Raw>({ path: '/v1/user_verify', router: 'trackercdngz.kugou.com', params: { module_id: 51 } });
       const authorization = text(record(user.data).auth);
       if (!authorization.trim()) throw new KugouError('酷狗未返回用户播放授权，请稍后重试');
@@ -121,37 +140,82 @@ export function createKugouPlayback(client: KugouClient = createKugouClient()) {
     return { json, url: urls[0] ?? '', restricted, error };
   }
 
-  async function resolveSource(key: string, quality: AudioQuality = 'exhigh', behavior: 'play' | 'download' = 'play'): Promise<SongSource> {
+  const downloadResources = pendingRequests<Raw>();
+  const downloadStreams = pendingRequests<Awaited<ReturnType<typeof streamUrl>>>();
+
+  async function resolveSource(key: string, quality: AudioQuality = 'exhigh', behavior: 'play' | 'download' = 'play', listening = false): Promise<DownloadSource> {
     await client.ensureDevice();
     const { hash, albumId, albumAudioId } = splitSongKey(key);
     const start = Math.max(0, ORDER.indexOf(quality === 'hires' && SOURCE === 'kugou' ? 'lossless' : quality === 'higher' ? 'standard' : quality));
     const candidates = QUALITIES.filter(item => ORDER.indexOf(item.level) >= start);
-    const resource = SOURCE === 'kugou-lite' && device().token && behavior === 'play'
-      ? await conceptResources(hash, albumId, behavior) : undefined;
+    const { userid, token } = device();
+    const concept = SOURCE === 'kugou-lite' && Boolean(token);
+    if (listening) {
+      if (!concept) throw new KugouError('请先登录酷狗概念版账号', 401);
+      await requireListeningPlan();
+    }
+    const downloadKey = concept && behavior === 'download' ? JSON.stringify([userid, token, key]) : undefined;
+    const loadResource = () => conceptResources(hash, albumId, behavior);
+    const resource = downloadKey ? await downloadResources(downloadKey, loadResource)
+      : concept ? await loadResource() : undefined;
     const transOffset = record(record(resource?.trans_param).hash_offset);
     const resourceDuration = num(record(resource?.info).duration) ?? 0;
-    const resourceChorus = extractKugouChorus(transOffset, resourceDuration > 1000 ? resourceDuration / 1000 : resourceDuration);
+    const duration = resourceDuration > 1000 ? resourceDuration / 1000 : resourceDuration;
+    const resourceChorus = extractKugouChorus(transOffset, duration);
     const goods = rows(resource?.relate_goods);
     const resolvedAlbum = text(resource?.album_id) || albumId;
     const resolvedAudio = text(resource?.album_audio_id) || albumAudioId;
+    const assertAccount = () => {
+      if (!concept) return;
+      const current = device();
+      if (current.userid !== userid || current.token !== token) throw new KugouError('当前账号已切换，请重新查询歌曲权限', 409);
+    };
+    const requestStream = async (file: string, level: string, preview = false) => {
+      assertAccount();
+      const load = () => streamUrl(file, resolvedAlbum, resolvedAudio, level, preview, behavior);
+      const result = await (downloadKey ? downloadStreams(`${downloadKey}:${file}:${level}:${preview}`, load) : load());
+      assertAccount();
+      return result;
+    };
     let paid = false;
     let trackerError: KugouError | undefined;
     let preview: SongSource | undefined;
     for (const candidate of candidates) {
       const good = goods.find(item => text(item.quality) === candidate.quality && Number(item.status) === 1)
         ?? goods.find(item => text(item.quality) === candidate.quality);
-      // Concept grants standard-quality free listening through the song auth
-      // chain even when mediastore's generic VIP privilege marks it restricted.
-      // Let the authenticated tracker decide, as the concept client does.
-      if (resource && goods.length && candidate.quality !== '128' && (!good || Number(good.status) === 0)) { paid ||= Number(good?.privilege) > 0; continue; }
-      const oggHash = candidate.quality === '128' || candidate.quality === '320'
+      // The authenticated player can grant standard listening separately.
+      // Downloads use their own resource list and never a playback Ogg hash.
+      const freeListening = behavior === 'play' && candidate.quality === '128';
+      const unavailable = goods.length ? !good || Number(good.status) !== 1 : Number(resource?.status) === 0;
+      if (resource && !freeListening && unavailable) {
+        paid ||= Number(good?.privilege ?? resource.privilege) > 0;
+        continue;
+      }
+      const oggHash = behavior === 'play' && (candidate.quality === '128' || candidate.quality === '320')
         ? text(record(resource?.trans_param)[`ogg_${candidate.quality}_hash`]) : '';
       const resourceHash = oggHash || text(good?.hash) || hash;
-      const { json, url, restricted, error } = await streamUrl(resourceHash, resolvedAlbum, resolvedAudio, candidate.quality, false, behavior);
+      const { json, url, restricted, error } = await requestStream(resourceHash, candidate.quality);
       paid ||= restricted;
       trackerError ??= error;
       if (url) {
         const result = mapKugouStream(key, json, url);
+        if (listening) {
+          const seconds = num(json.timeLength);
+          const format = text(json.extName ?? json.extname).toLowerCase();
+          const protectedAudio = [json.is_encrypted, json.drm].some(value => value != null && Number(value) !== 0);
+          if (restricted || error || Number(json.status) !== 1 || result.trial || Number(record(json.hash_offset).file_type) === 0 ||
+              !seconds || !duration || Math.abs(seconds - duration) > 2 || !['ogg', 'mp3', 'm4a', 'aac', 'opus'].includes(format) ||
+              protectedAudio || !result.level) {
+            throw new KugouError('未获得可用的完整畅听音源', 403);
+          }
+          const bytes = num(json.fileSize ?? json.filesize) ?? 0;
+          const expectedBytes = Number.isSafeInteger(bytes) && bytes > 0 ? bytes : undefined;
+          return { ...result, duration, format, expectedBytes, assertAccount };
+        }
+        // Hi-Res and ordinary lossless both report extName=flac and q=0.
+        // Confirm the exact returned file before labelling it as Hi-Res.
+        if (!result.trial && result.level === 'lossless' && candidate.quality === 'high' && text(good?.hash) &&
+            text(json.hash).toLowerCase() === text(good?.hash).toLowerCase()) result.level = 'hires';
         if (!result.trial) return resourceChorus && !result.chorus ? { ...result, chorus: resourceChorus } : result;
         preview ??= result;
       }
@@ -161,17 +225,19 @@ export function createKugouPlayback(client: KugouClient = createKugouClient()) {
     // The authorized concept endpoint does not implement IsFreePart. Retrying
     // it as a clip repeats the same request and cannot grant playback rights.
     if (resource && trackerError) throw trackerError;
-    if (resource && paid && behavior === 'play') throw new PlaybackUnavailableError('当前账号没有可用的歌曲播放权益', 403);
-    if (resource) throw new KugouError(paid ? '当前账号没有可用的歌曲播放权益' : '酷狗未返回可用的播放地址', 403);
-    const { json, url, restricted, error } = await streamUrl(hash, albumId, albumAudioId, '128', true, behavior);
+    if (resource && behavior === 'play') {
+      if (paid) throw new PlaybackUnavailableError('当前账号没有可用的歌曲播放权益', 403);
+      throw new KugouError('酷狗未返回可用的播放地址', 403);
+    }
+    const { json, url, restricted, error } = await requestStream(hash, '128', true);
     if (url) {
       const clip = mapKugouStream(key, json, url);
       return clip.trial ? clip : { ...clip, trial: { start: 0, end: num(json.timeLength) || 60 } };
     }
     if (error || trackerError) throw error ?? trackerError;
+    if (behavior === 'download') throw new KugouError('当前账号暂无这首歌的下载权限', 403);
     const message = paid || restricted ? '该歌曲需要酷狗音乐会员或购买后播放' : '该歌曲暂无版权，无法播放';
-    if (behavior === 'play') throw new PlaybackUnavailableError(message, 404);
-    throw new KugouError(message, 404);
+    throw new PlaybackUnavailableError(message, 404);
   }
 
   const songSource = (key: string, quality?: AudioQuality) => resolveSource(key, quality, 'play');
@@ -313,6 +379,9 @@ export function createKugouPlayback(client: KugouClient = createKugouClient()) {
     };
   }
 
-  return { songSource, downloadSource, lyrics, songStats, comments, commentReplies };
+  return {
+    songSource, downloadSource, lyrics, songStats, comments, commentReplies,
+    ...(SOURCE === 'kugou-lite' ? { listeningSource: (key: string) => resolveSource(key, 'standard', 'play', true) } : {}),
+  };
 }
 export const { songSource, lyrics, songStats, comments } = createKugouPlayback();

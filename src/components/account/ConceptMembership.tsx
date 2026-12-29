@@ -47,7 +47,7 @@ export function ConceptMembership({ userId }: { userId: string }) {
   const claimed = Boolean(value?.claimedDay);
   let description = '正在查询概念版会员信息';
   if (value) {
-    const tier = value.vipType === 6 ? '超级 VIP' : value.vipType && value.vipType > 0 ? '已开通会员权益' : undefined;
+    const tier = value.active ? value.tier ?? '会员权益生效中' : undefined;
     const activity = claimed ? '今日活动权益已领取' : undefined;
     const membership = tier ? tier + (value.expiresAt ? `，到期时间：${value.expiresAt}` : '') : undefined;
     description = [activity, membership].filter(Boolean).join('；') || '暂未查到有效会员权益';

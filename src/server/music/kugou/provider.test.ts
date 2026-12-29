@@ -238,6 +238,168 @@ test('intro-anchored hash_offset preview windows are not reported as chorus high
   assert.equal(resolved.chorus, undefined);
 });
 
+test('concept-only memberships are recognised without a general VIP badge or a daily claim', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T08:00:00+08:00') });
+  session.set('kugou-lite', { userid: '202', token: 'concept' });
+  t.after(() => session.clear('kugou-lite'));
+  const { conceptMembership } = require('./membership') as typeof import('./membership');
+  const { GET } = require('../../../app/api/account/playback-entitlement/route') as typeof import('../../../app/api/account/playback-entitlement/route');
+  const active = async () => (await GET(new Request('http://localhost/api/account/playback-entitlement?source=kugou-lite'))).json();
+  const vip = { busi_type: 'concept', product_type: 'qvip', is_vip: 1, is_paid_vip: 0, vip_end_time: '2099-01-01 12:00:00' };
+  const products = [
+    { ...vip, is_vip: 0 }, { ...vip, busi_type: 'other' }, { ...vip, vip_end_time: '2001-01-01' },
+    { ...vip, vip_end_time: '2026-12-29 07:59:59' },
+  ];
+  t.mock.method(globalThis, 'fetch', async (input: string) => Response.json({
+    status: 1, data: input.includes('get_union_vip') ? { vip_type: 0, is_vip: 0, busi_vip: products } : [],
+  }));
+  assert.deepEqual(await active(), { active: false });
+  products.push({ ...vip, vip_end_time: '2026-12-29' });
+  assert.deepEqual(await active(), { active: true }, 'a date-only end day is inclusive in China');
+  products.push(vip, { ...vip, product_type: 'dvip', vip_end_time: '2098-10-01' });
+  const membership = await conceptMembership();
+  assert.equal(membership.expiresAt, vip.vip_end_time);
+  assert.equal(membership.claimedDay, undefined);
+  assert.deepEqual(await active(), { active: true });
+  products.push({ ...vip, product_type: 'tvip' }, { ...vip, product_type: 'svip', is_vip: 0 });
+  assert.equal((await conceptMembership()).tier, '畅听会员');
+  products.push({ ...vip, product_type: 'svip' });
+  assert.equal((await conceptMembership()).tier, '概念会员');
+});
+
+test('signed-in concept downloads use download grants and the exact file identity for Hi-Res', async t => {
+  session.set('kugou-lite', { userid: '202', token: 'concept' });
+  t.after(() => session.clear('kugou-lite'));
+  const playback = createKugouPlayback(createKugouClient('kugou-lite'));
+  const highHash = 'a'.repeat(32);
+  let actualHash = highHash.toUpperCase();
+  const requests: URL[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    requests.push(url);
+    if (url.pathname === '/v2/get_res_privilege/lite') {
+      const { behavior } = JSON.parse(String(init?.body));
+      assert.equal(behavior, 'download');
+      return Response.json({ status: 1, data: [{ album_id: 77, album_audio_id: 88, relate_goods: [
+        { quality: 'high', status: 1, hash: highHash }, { quality: 'flac', status: 1, hash },
+      ] }] });
+    }
+    assert.equal(url.pathname, '/v5/url');
+    assert.equal(url.searchParams.get('behavior'), 'download');
+    assert.equal(url.searchParams.get('hash'), highHash);
+    assert.equal(url.searchParams.get('album_audio_id'), '88');
+    return Response.json({ status: 1, url: ['https://media.test/song.flac'], extName: 'flac', q: 0, hash: actualHash });
+  });
+  assert.equal((await playback.downloadSource(key, 'hires')).level, 'hires');
+  actualHash = hash;
+  assert.equal((await playback.downloadSource(key, 'hires')).level, 'lossless');
+  assert.equal(requests.length, 4, 'new jobs must recheck privileges');
+});
+
+test('a Concept account switch during the resource lookup cannot reuse the previous download grant', async t => {
+  session.set('kugou-lite', { userid: '202', token: 'concept' });
+  t.after(() => session.clear('kugou-lite'));
+  const playback = createKugouPlayback(createKugouClient('kugou-lite'));
+  const paths: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    paths.push(new URL(input).pathname);
+    session.set('kugou-lite', { userid: '303', token: 'changed' });
+    return Response.json({ status: 1, data: [{ relate_goods: [{ quality: '128', status: 1, hash }] }] });
+  });
+  await assert.rejects(playback.downloadSource(key, 'standard'), /账号已切换/);
+  assert.deepEqual(paths, ['/v2/get_res_privilege/lite']);
+});
+
+test('denied concept downloads expose only the download preview even when full playback is available', async t => {
+  session.set('kugou-lite', { userid: '202', token: 'concept' });
+  t.after(() => session.clear('kugou-lite'));
+  const { inspectDownloadQualities } = require('../../local/download-quality') as typeof import('../../local/download-quality');
+  const provider = createKugouProvider('kugou-lite');
+  let lookups = 0;
+  let previews = 0;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname === '/v1/get_union_vip') return Response.json({ status: 1, data: { is_vip: 0 } });
+    if (url.pathname === '/v2/get_res_privilege/lite') {
+      lookups++;
+      assert.equal(JSON.parse(String(init?.body)).behavior, 'download');
+      const relate_goods = ['128', '320', 'flac', 'high'].map(quality => ({ quality, hash, status: 0, privilege: 10 }));
+      return Response.json({ status: 1, data: [{ status: 0, relate_goods }] });
+    }
+    assert.equal(url.pathname, '/v5/url');
+    assert.equal(url.searchParams.get('behavior'), 'download');
+    assert.equal(url.searchParams.get('IsFreePart'), '1');
+    previews++;
+    return Response.json({ status: 1, url: ['https://media.test/clip.mp3'], bitRate: 128000, timeLength: 269,
+      hash_offset: { file_type: 0, start_ms: 0, end_ms: 60000, start_byte: 0, end_byte: 960139 } });
+  });
+  const { options } = await inspectDownloadQualities(provider, key);
+  assert.equal(lookups, 1);
+  assert.equal(previews, 1);
+  assert.deepEqual(options.filter(o => o.available).map(o => [o.quality, o.trial]), [['standard', true]]);
+  assert.equal(options[0].trialSeconds, 60);
+  assert.equal((await provider.downloadSource!(key, 'standard')).trialBytes, 960140);
+  assert.equal(JSON.stringify(options).includes('https:'), false);
+});
+
+test('Concept listening is a separate full-length, fixed-quality choice with a fresh account check', async t => {
+  session.set('kugou-lite', { userid: '202', token: 'concept' });
+  t.after(() => session.clear('kugou-lite'));
+  const { inspectDownloadQualities, resolveListening } = require('../../local/download-quality') as typeof import('../../local/download-quality');
+  const provider = createKugouProvider('kugou-lite');
+  let active = 1;
+  let mode = 'full';
+  let grants = 0;
+  const playHash = 'a'.repeat(32);
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname === '/v1/get_union_vip') return Response.json({ status: 1, data: {
+      busi_vip: [{ busi_type: 'concept', product_type: 'tvip', is_vip: active, is_paid_vip: 0 }],
+    } });
+    if (url.pathname === '/v2/get_res_privilege/lite') {
+      const { behavior } = JSON.parse(String(init?.body));
+      assert.ok(['play', 'download'].includes(behavior));
+      return Response.json({ status: 1, data: [{
+        status: 0, info: { duration: 255503 }, trans_param: { ogg_128_hash: playHash },
+        relate_goods: [{ quality: '128', hash, status: 0, privilege: 10 }],
+      }] });
+    }
+    if (url.pathname === '/v5/url') {
+      assert.equal(url.searchParams.get('behavior'), 'download');
+      return Response.json({ status: 1, url: ['https://test/preview.mp3'], bitRate: 128000, hash_offset: { file_type: 0, start_ms: 0, end_ms: 60000 } });
+    }
+    if (url.pathname === '/v1/user_verify') return Response.json({ status: 1, data: { auth: 'user' } });
+    if (url.pathname === '/v1/authorization') return Response.json({ status: 1, data: { auth: 'song' } });
+    assert.equal(url.pathname, '/tracker/v5/url');
+    assert.equal(url.searchParams.get('behavior'), 'play');
+    assert.equal(url.searchParams.get('quality'), '128');
+    assert.equal(url.searchParams.get('hash'), playHash);
+    grants++;
+    if (mode === 'switch') session.set('kugou-lite', { userid: 'other', token: 'new' });
+    return Response.json({
+      status: 1, extName: 'ogg', timeLength: mode === 'short' ? 60 : 255, fileSize: 2769461, bitRate: 0,
+      url: [`https://test/signed.ogg?grant=${grants}`], is_encrypted: Number(mode === 'protected'),
+      hash_offset: mode === 'clip' ? { file_type: 0, start_ms: 0, end_ms: 60000 } : {},
+    });
+  });
+  const choices = await inspectDownloadQualities(provider, key);
+  assert.deepEqual(choices.listening, { level: 'standard', bitrate: 86885, duration: 255.503, sourceFormat: 'ogg' });
+  assert.equal(choices.options[0].trialSeconds, 60);
+  assert.ok(!JSON.stringify(choices).includes('https:'));
+  const grant = await resolveListening(provider, key);
+  assert.equal(grant.url, 'https://test/signed.ogg?grant=2');
+  assert.equal(grant.expectedBytes, 2769461);
+  grant.assertAccount!();
+  active = 0;
+  await assert.rejects(resolveListening(provider, key), /畅听会员/);
+  assert.equal(grants, 2);
+  active = 1;
+  for (mode of ['short', 'clip', 'protected']) await assert.rejects(resolveListening(provider, key), /完整畅听音源/);
+  mode = 'switch';
+  await assert.rejects(resolveListening(provider, key), /账号已切换/);
+  assert.throws(grant.assertAccount!, /账号已切换/);
+});
+
 test('membership coalesces concurrent claims, sends only today and re-reads platform state', async t => {
   session.set('kugou-lite', { userid: '202', token: 'concept' });
   const seen: URL[] = [];

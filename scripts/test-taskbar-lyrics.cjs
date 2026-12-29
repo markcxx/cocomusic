@@ -98,9 +98,16 @@ async function native() {
     state = { ...state, taskbarPosition: 'right' };
     bar.update(state);
     await delay(350);
-    const initial = await window.webContents.executeJavaScript('(()=>{const e=document.querySelector("div[class*=capsule]");const words=document.querySelector("div[class*=words]");return {background:getComputedStyle(e).backgroundColor,radius:getComputedStyle(e).borderRadius,weight:getComputedStyle(document.querySelector("span[class*=line]")).fontWeight,x:words.getBoundingClientRect().x}})()');
-    assert.equal(initial.background, 'rgba(0, 0, 0, 0)', 'Idle lyrics must have no card background');
-    assert.equal(initial.radius, '5px'); assert.equal(initial.weight, '400');
+    const initial = await window.webContents.executeJavaScript(`(() => {
+      const style = getComputedStyle(document.querySelector("div[class*=capsule]"));
+      return {
+        background: style.backgroundColor, radius: style.borderRadius, radiusToken: style.getPropertyValue('--radius-xs').trim(),
+        weight: getComputedStyle(document.querySelector("span[class*=line]")).fontWeight,
+        x: document.querySelector("div[class*=words]").getBoundingClientRect().x,
+      };
+    })()`);
+    assert.match(initial.background, /^rgba\(\d+, \d+, \d+, 0\.01\)$/, 'Idle lyrics need minimal opacity to receive the first click');
+    assert.equal(initial.radius, initial.radiusToken); assert.equal(initial.weight, '400');
     fs.writeFileSync(path.join(output, 'taskbar-lyrics-light.png'), (await window.webContents.capturePage()).toPNG());
     const captureDesktopRegion = async filename => {
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) } });

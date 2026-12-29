@@ -2,20 +2,13 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { IconButton, Menu, toast, type MenuItem } from '@/components/ui';
+import { platformQualities, QUALITY_LABELS } from '@/lib/download-quality';
 import { settings, useSettings } from '@/lib/settings';
 import { SOURCE_NAMES } from '@/server/music/ids';
 import type { AudioQuality } from '@/server/music/types';
 import { isPlayable } from '@/types/music';
 import { formatTime, usePlayer } from './player-store';
 import styles from './QualityBadge.module.css';
-
-const QUALITY_LABELS: Record<AudioQuality, string> = {
-  standard: '标准',
-  higher: '较高',
-  exhigh: '极高',
-  lossless: '无损',
-  hires: 'Hi-Res',
-};
 
 const QUALITY_HINTS: Record<AudioQuality, string> = {
   standard: '128k',
@@ -24,8 +17,6 @@ const QUALITY_HINTS: Record<AudioQuality, string> = {
   lossless: 'FLAC',
   hires: '24bit',
 };
-
-const QUALITY_ORDER: readonly AudioQuality[] = ['standard', 'higher', 'exhigh', 'lossless', 'hires'];
 
 function formatBitrate(bps?: number) {
   if (!bps || bps <= 0) return null;
@@ -50,17 +41,19 @@ export function QualityBadge() {
   const activeQuality = (level && level in QUALITY_LABELS ? level : preferred) as AudioQuality;
   const badgeText = isLocal ? '本地' : trial ? '试听' : QUALITY_LABELS[activeQuality];
   const kbps = formatBitrate(bitrate);
-  const sourceName = isLocal ? '本地文件' : SOURCE_NAMES[player.alternatePlatform ?? track.source ?? 'netease'];
+  const source = player.alternatePlatform ?? track.source ?? 'netease';
+  const sourceName = isLocal ? '本地文件' : SOURCE_NAMES[source];
+  const qualities = platformQualities(source);
 
   const tooltip = isLocal
     ? '本地音频原盘播放'
     : trial
       ? `试听片段（${formatTime(trial.start)}–${formatTime(trial.end)}）· 点击切换偏好音质`
-      : `当前音质：${QUALITY_LABELS[activeQuality]}${kbps ? ` (${kbps})` : ''}`;
+      : `当前音质：${QUALITY_LABELS[activeQuality]}${kbps ? ` (${kbps})` : ''}${activeQuality !== preferred ? ` · 偏好：${QUALITY_LABELS[preferred]}` : ''}`;
 
   const items: MenuItem[] = [
     { type: 'section', label: kbps && !trial ? `在线播放音质 · 当前 ${kbps}` : `在线播放音质 · ${sourceName}` },
-    ...QUALITY_ORDER.map((quality): MenuItem => ({
+    ...qualities.map((quality): MenuItem => ({
       label: QUALITY_LABELS[quality],
       hint: !trial && level === quality && preferred !== quality ? '当前生效' : QUALITY_HINTS[quality],
       selected: quality === preferred,
@@ -68,7 +61,7 @@ export function QualityBadge() {
         if (quality === preferred) return;
         settings.set('quality', quality);
         player.reloadStream();
-        toast.info(`已切换为${QUALITY_LABELS[quality]}音质，无权限时会自动降级`);
+        toast.info(`偏好音质已设为${QUALITY_LABELS[quality]}，实际音质取决于歌曲授权`);
       },
     })),
   ];

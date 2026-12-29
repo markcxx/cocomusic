@@ -3,14 +3,14 @@
 import { useSyncExternalStore } from 'react';
 import { toast } from '@/components/ui/toast';
 import { downloadsApi, type DownloadJob, type DownloadSettings } from '@/lib/local-client';
-import type { DownloadOptions } from '@/lib/download-quality';
+import type { ConverterStatus, DownloadOptions } from '@/lib/download-quality';
 import type { CatalogTrack } from '@/lib/catalog-client';
 
 /**
  * Client view of the server download queue. Polls fast while anything is
  * active and stops when idle; any page using it shares one poller.
  */
-type State = { jobs: DownloadJob[]; folder: string; settings: DownloadSettings | null; loaded: boolean };
+type State = { jobs: DownloadJob[]; folder: string; settings: DownloadSettings | null; loaded: boolean; converter?: ConverterStatus };
 
 let state: State = { jobs: [], folder: '', settings: null, loaded: false };
 const listeners = new Set<() => void>();
@@ -22,7 +22,7 @@ const active = (jobs: DownloadJob[]) => jobs.some(job => job.status === 'queued'
 
 async function refresh() {
   inflight ??= downloadsApi.list()
-    .then(({ jobs, settings }) => {
+    .then(({ jobs, settings, converter }) => {
       const finished = state.jobs.filter(job => job.status === 'downloading' || job.status === 'queued')
         .map(job => jobs.find(next => next.id === job.id))
         .filter((job): job is DownloadJob => Boolean(job && (job.status === 'done' || job.status === 'failed')));
@@ -30,7 +30,7 @@ async function refresh() {
         if (job.status === 'done') toast.success(`「${job.title}」${job.trial ? '试听片段' : ''}下载完成`);
         else toast.error(`「${job.title}」下载失败：${job.error ?? '未知错误'}`);
       }
-      state = { jobs, folder: settings.folder, settings, loaded: true };
+      state = { jobs, folder: settings.folder, settings, loaded: true, converter };
       emit();
     })
     .catch(() => undefined)
@@ -42,7 +42,7 @@ async function refresh() {
 function schedule() {
   clearTimeout(timer);
   if (!listeners.size) return;
-  timer = setTimeout(() => void refresh(), active(state.jobs) ? 700 : 5000);
+  timer = setTimeout(() => void refresh(), state.converter?.state === 'installing' ? 400 : active(state.jobs) ? 700 : 5000);
 }
 
 function subscribe(listener: () => void) {
@@ -81,9 +81,30 @@ export const downloads = {
     requestListeners.forEach(listener => listener());
   },
   closeRequest() { request = []; requestListeners.forEach(listener => listener()); },
+  async converter(action: Parameters<typeof downloadsApi.converter>[0]) {
+    if (action === 'install-converter') {
+      if (state.converter?.state === 'installing') return;
+      state = { ...state, converter: { state: 'installing', percent: 0 } };
+      emit();
+      schedule();
+    }
+    try {
+      await downloadsApi.converter(action);
+      if (action === 'install-converter') toast.success('音频转码组件已安装');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '转码组件操作失败';
+      if (message.includes('已取消安装')) toast.info(message);
+      else toast.error(message);
+    }
+    await inflight;
+    await refresh();
+  },
   async confirm(tracks: CatalogTrack[], options: DownloadOptions) {
     try {
-      await downloadsApi.updateSettings({ quality: options.quality, lyrics: options.lyrics, allowTrial: options.allowTrial });
+      await downloadsApi.updateSettings({
+        format: options.format, lyrics: options.lyrics,
+        ...(!options.listening && { quality: options.quality, allowTrial: options.allowTrial }),
+      });
       const { added, skipped } = await downloadsApi.add(tracks, options);
       downloads.closeRequest();
       if (added) toast.success(tracks.length === 1 ? `已加入下载：${tracks[0].title}` : `已加入下载 ${added} 首${skipped ? `，${skipped} 首已在列表中` : ''}`);
