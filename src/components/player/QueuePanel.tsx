@@ -105,6 +105,7 @@ export function QueuePanel() {
   const playerRef = useLatest(player);
   const moveHandlerRef = useRef<((event: PointerEvent) => void) | null>(null);
   const upHandlerRef = useRef<((event: PointerEvent) => void) | null>(null);
+  const hasQueue = queue.length > 0;
   const isLongQueue = queue.length > QUEUE_VIRTUALIZE_AT;
   // A drawer can render before ResizeObserver reports its first height. Keep a
   // useful initial window so a long queue never flashes only the first few rows.
@@ -139,6 +140,7 @@ export function QueuePanel() {
 
   useLayoutEffect(() => {
     const previous = previousQueue.current;
+    if (!queue.length) anchor.current = null;
     if (previous !== queue && queueOpen && list.current && anchor.current) {
       const anchorId = resolveQueueAnchor(previous.map(item => item.id), queueIds, anchor.current.id);
       if (anchorId) {
@@ -157,11 +159,11 @@ export function QueuePanel() {
 
   useLayoutEffect(() => {
     const container = list.current;
-    if (!container || !queueOpen) return;
+    if (!container || !queueOpen || !hasQueue) return;
     const observer = new ResizeObserver(() => setViewportHeight(container.clientHeight));
     observer.observe(container);
     return () => observer.disconnect();
-  }, [queueOpen]);
+  }, [queueOpen, hasQueue]);
 
   useEffect(() => () => {
     if (autoScrollFrame.current !== null) cancelAnimationFrame(autoScrollFrame.current);

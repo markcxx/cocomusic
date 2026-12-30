@@ -1,12 +1,13 @@
 'use client';
 
-import { Download, ImageDown, ListEnd, ListMinus, ListStart, MoreHorizontal, Play } from 'lucide-react';
+import { Copy, Download, ImageDown, ListEnd, ListMinus, ListStart, MoreHorizontal, Play } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { downloads } from '@/components/downloads/download-store';
 import { usePlayer } from '@/components/player/player-store';
 import { useAddToPlaylist, type PlaylistRef } from '@/components/playlists/add-to-playlist';
 import { IconButton, Menu, toast, type MenuItem } from '@/components/ui';
 import { accountApi } from '@/lib/account-client';
+import { copyTrackText } from '@/lib/copy-track-text';
 import { downloadCoverImage } from '@/lib/cover-quality';
 import { downloadsApi } from '@/lib/local-client';
 import { localPlaylists } from '@/lib/local-playlists';
@@ -55,6 +56,7 @@ export function useTrackMenu(playlist?: PlaylistRef, onRemoved?: (trackId: strin
         },
       } satisfies MenuItem] : []),
       { type: 'divider' },
+      { label: '复制歌曲信息', icon: <Copy size={15} strokeWidth={1.5} />, onSelect: () => copyTrackText(`${track.title} - ${track.artist}`, toast) },
       ...addTo.items([track], { exclude: playlist }),
       ...(removable ? [
         { type: 'divider' } satisfies MenuItem,
@@ -68,8 +70,8 @@ export function useTrackMenu(playlist?: PlaylistRef, onRemoved?: (trackId: strin
 
 /**
  * Per-track "更多" menu: queue, download, add to a playlist (本地歌单 or the
- * account's own), and remove from the playlist being shown. Song titles use
- * the separate hover copy affordance so the row menu stays focused on actions.
+ * account's own), copy title and artist, and remove from the playlist.
+ * The shortcut beside the title copies just the title.
  */
 export function TrackMenuButton({ track, playlist, onRemoved }: { track: Track; playlist?: PlaylistRef; onRemoved?: (trackId: string) => void }) {
   const { itemsFor, dialogs } = useTrackMenu(playlist, onRemoved);
