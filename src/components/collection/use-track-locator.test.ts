@@ -169,3 +169,42 @@ test('manually switching views cancels a pending locate without cancelling the s
   assert.equal(reveals, 0);
   assert.equal(view.state().reveal, undefined);
 });
+
+test('a visible collection sentinel follows an empty page to the next available songs', async t => {
+  const { useCollectionEnd } = await import('./use-track-locator');
+  const { useInfiniteList } = await import('../../lib/hooks');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  // An already-visible sentinel only receives an initial event per observation.
+  const pending = new Set<() => void>();
+  class Observer {
+    constructor(private notify: (entries: { isIntersecting: boolean }[]) => void) {}
+    fire = () => this.notify([{ isIntersecting: true }]);
+    observe() { pending.add(this.fire); }
+    disconnect() { pending.delete(this.fire); }
+  }
+  Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: Observer });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'IntersectionObserver', original);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+  });
+  const offsets: number[] = [];
+  const load = async (offset: number) => {
+    offsets.push(offset);
+    return { items: offset === 50 ? [] : [track(offset)], total: 101, nextOffset: offset + 50, hasMore: offset < 100 };
+  };
+  function Probe() {
+    const list = useInfiniteList('empty-middle-page', load);
+    const ref = useCollectionEnd(list, false);
+    return createElement('div', { ref }, list.items.map(item => item.id).join(','));
+  }
+  let root!: ReactTestRenderer;
+  await act(async () => { root = create(createElement(Probe), { createNodeMock: () => ({ closest: () => null }) }); });
+  t.after(async () => { await act(async () => root.unmount()); });
+  for (let i = 0; i < 4 && pending.size; i++) {
+    const events = [...pending];
+    pending.clear();
+    await act(async () => events.forEach(fire => fire()));
+  }
+  assert.deepEqual(offsets, [0, 50, 100]);
+  assert.deepEqual(root.root.findByType('div').children, ['qq:0,qq:100']);
+});

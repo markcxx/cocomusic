@@ -15,13 +15,13 @@ import { ListFooter, toast } from '@/components/ui';
 import { downloads } from '@/components/downloads/download-store';
 import { catalogApi, type CollectionInfo } from '@/lib/catalog-client';
 import { fetchCollectionTracks, saveCollectionLocally, type CollectionRef } from '@/lib/collection-tracks';
-import { useInfiniteList, useReachEnd } from '@/lib/hooks';
+import { useInfiniteList } from '@/lib/hooks';
 import { settings as appSettings, useSettings } from '@/lib/settings';
 import { catalogTracks, toTrack } from '@/lib/to-track';
 import type { Track } from '@/types/music';
 import { CollectionHeader } from './CollectionHeader';
 import { CollectionToolbar, useTrackFilter } from './CollectionToolbar';
-import { useTrackLocator } from './use-track-locator';
+import { useCollectionEnd, useTrackLocator } from './use-track-locator';
 
 const PAGE = 50;
 /** Queue and download batches stop here (the queue holds 2000). */
@@ -85,7 +85,7 @@ export function CollectionView({ kind, id, source, title, favorites = false }: C
       setViewMode('list');
     },
   });
-  const sentinel = useReachEnd(() => { if (!locator.locating) void list.loadMore(); }, [list.items.length, list.hasMore, locator.locating, paused]);
+  const sentinel = useCollectionEnd(list, locator.locating || paused);
   const complete = kind === 'album' || !list.hasMore;
 
   /**

@@ -2,11 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/ui/toast';
-import type { InfiniteState } from '@/lib/hooks';
+import { useReachEnd, type InfiniteState } from '@/lib/hooks';
 import { useLatest } from '@/lib/use-latest';
 import type { Track } from '@/types/music';
 
 type LocateList = Pick<InfiniteState<Track>, 'items' | 'nextOffset' | 'hasMore' | 'loadMore'>;
+
+/** An unavailable page advances the raw cursor without adding visible rows. */
+export function useCollectionEnd(list: LocateList, blocked: boolean) {
+  return useReachEnd(() => {
+    if (!blocked && list.hasMore) void list.loadMore();
+  }, [list.nextOffset, list.items.length, list.hasMore, blocked]);
+}
 
 /** Find through the existing paginator; only reveal after the target is loaded. */
 export function useTrackLocator({ scope, track, list, blocked = false, onFound }: {
