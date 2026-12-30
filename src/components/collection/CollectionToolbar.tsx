@@ -45,7 +45,7 @@ export function CollectionToolbar({ title, total, filter, onFilter, visibleCount
   const inCrate = viewMode === 'crate';
   return (
     <StickyBar compactTitle={title}>
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} data-collection-toolbar>
         <span className={styles.count}>
           歌曲 <small>{total ?? '—'}</small>
           {filter.trim() && <small className={styles.matches}>匹配 {visibleCount} 首</small>}

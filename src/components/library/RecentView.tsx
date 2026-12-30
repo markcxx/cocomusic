@@ -3,6 +3,8 @@
 import { History, Play, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SearchField } from '@/components/common/SearchField';
+import { useTrackLocator } from '@/components/collection/use-track-locator';
+import { FloatingTrackLocator } from '@/components/music/FloatingTrackLocator';
 import { usePlayer } from '@/components/player/player-store';
 import { CollapsingHeader, Page, StickyBar } from '@/components/scroll';
 import { Button, ConfirmDialog, IconButton, Spinner, toast } from '@/components/ui';
@@ -34,6 +36,15 @@ export function RecentView() {
   const [clearing, setClearing] = useState(false);
   const needle = filter.trim().toLowerCase();
   const visible = useMemo(() => (needle ? plays.filter(item => `${item.track.title} ${item.track.artist} ${item.track.album ?? ''}`.toLowerCase().includes(needle)) : plays), [plays, needle]);
+  const tracks = useMemo(() => plays.map(item => item.track), [plays]);
+  const locator = useTrackLocator({
+    scope: 'library:recent', track: player.track,
+    list: { items: tracks, nextOffset: tracks.length, hasMore: false, loadMore: async () => null },
+    blocked: !player.playing || !loaded,
+    onFound: () => {
+      if (needle) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+    },
+  });
 
   return (
     <Page gap="sm">
@@ -57,6 +68,8 @@ export function RecentView() {
       )}
       <TrackList
         metaLabel="播放时间"
+        reveal={locator.reveal}
+        preserveScrollKey={`library:recent:${filter}`}
         emptyText={!loaded
           ? <Spinner size={20} />
           : plays.length
@@ -68,6 +81,7 @@ export function RecentView() {
           actions: <IconButton label="删除记录" size="sm" tone="muted" onClick={() => void recentPlays.remove(item.track.id).catch(() => toast.error('删除失败，请稍后重试'))}><X size={15} strokeWidth={1.5} /></IconButton>,
         }))}
       />
+      <FloatingTrackLocator onLocate={() => void locator.locate()} locating={locator.locating} available={Boolean(loaded) && plays.length > 0} />
       <ConfirmDialog
         open={clearing}
         onClose={() => setClearing(false)}

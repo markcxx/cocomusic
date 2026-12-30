@@ -19,7 +19,7 @@ import styles from './LikeButton.module.css';
  * signed-in account belongs to the selected platform).
  */
 export function LikeButton({ songId, title, source, size = 'sm', iconSize = 16, count, className }: { songId: string; title: string; source?: CatalogSource; size?: 'sm' | 'md'; iconSize?: number; count?: number; className?: string }) {
-  const { isLiked, toggleLike } = useAccount();
+  const { isLiked, isLikePending, toggleLike } = useAccount();
   const platform = useSettings().catalogSource;
   const foreign = Boolean(source && source !== platform);
   const liked = !foreign && isLiked(songId);
@@ -32,7 +32,7 @@ export function LikeButton({ songId, title, source, size = 'sm', iconSize = 16, 
       tooltip={label}
       pressed={liked}
       size={size}
-      disabled={foreign}
+      disabled={foreign || isLikePending(songId)}
       tone="muted"
       className={cn(styles.button, liked && styles.liked, count !== undefined && styles.badged, className)}
       onClick={() => void toggleLike(songId, title)}

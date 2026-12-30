@@ -34,6 +34,14 @@ test('logging in again clears a pending expired flag', () => {
   assert.equal(session.takeExpired('netease'), false);
 });
 
+test('a delayed logout cannot clear credentials saved by a newer login', () => {
+  session.set('netease', { MUSIC_U: 'old' });
+  const old = session.get('netease')!;
+  session.set('netease', { MUSIC_U: 'new' });
+  assert.equal(session.clear('netease', { expectedSavedAt: old.savedAt }), false);
+  assert.equal(session.get('netease')?.cookie.MUSIC_U, 'new');
+});
+
 test('refreshed credentials merge into the stored cookie, ignoring blanks', () => {
   session.set('qq', { uin: '1', qm_keyst: 'old', refresh_key: 'r1' });
   session.updateCookie('qq', { qm_keyst: 'new', refresh_key: '' });

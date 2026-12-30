@@ -1,6 +1,8 @@
 .table {
   --song-row-height: 58px;
   width: 100%;
+  /* Explicit row anchoring owns prefix refreshes and removes browser compensation. */
+  overflow-anchor: none;
 }
 
 .row {
@@ -9,6 +11,8 @@
   align-items: center;
   gap: var(--space-3_5);
   padding: 0 var(--space-3);
+  /* Keep the duration column clear of the floating action, even while scrolling. */
+  padding-inline-end: max(var(--space-3), var(--track-locator-gutter, 0px) - var(--page-pad-x));
 }
 
 .head {

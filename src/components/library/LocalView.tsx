@@ -4,6 +4,8 @@ import { FileAudio, FolderOpen, FolderPlus, HardDrive, Play, RefreshCw, X } from
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorState } from '@/components/common/AsyncState';
 import { SearchField } from '@/components/common/SearchField';
+import { useTrackLocator } from '@/components/collection/use-track-locator';
+import { FloatingTrackLocator } from '@/components/music/FloatingTrackLocator';
 import { ViewModeToggle, type CollectionViewMode } from '@/components/music/ViewModeToggle';
 import { VinylCrateView } from '@/components/music/VinylCrateView';
 import { extractFormatBadge } from '@/components/music/vinyl-crate';
@@ -66,6 +68,7 @@ export function LocalView() {
   const rescanAll = async () => { for (const folder of data?.folders ?? []) await scan(folder); };
 
   const tracks = useMemo(() => (data?.tracks ?? []).map(item => ({ item, track: localToTrack(item) })), [data]);
+  const allTracks = useMemo(() => tracks.map(row => row.track), [tracks]);
   const formatByTrackId = useMemo(() => {
     const map = new Map<string, string>();
     for (const { item, track } of tracks) {
@@ -75,8 +78,17 @@ export function LocalView() {
     return map;
   }, [tracks]);
   const needle = filter.trim().toLowerCase();
-  const visible = needle ? tracks.filter(({ track }) => `${track.title} ${track.artist} ${track.album ?? ''}`.toLowerCase().includes(needle)) : tracks;
+  const visible = useMemo(() => needle ? tracks.filter(({ track }) => `${track.title} ${track.artist} ${track.album ?? ''}`.toLowerCase().includes(needle)) : tracks, [tracks, needle]);
   const visibleTracks = useMemo(() => visible.map(row => row.track), [visible]);
+  const locator = useTrackLocator({
+    scope: 'library:local', track: player.track,
+    list: { items: allTracks, nextOffset: allTracks.length, hasMore: false, loadMore: async () => null },
+    blocked: !player.playing || !data || Boolean(scanning),
+    onFound: () => {
+      if (needle) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+      setViewMode('list');
+    },
+  });
 
   if (error && !data) return <Page><ErrorState message={error} onRetry={load} /></Page>;
 
@@ -122,7 +134,7 @@ export function LocalView() {
           <div className={styles.toolbar}>
             <span className={styles.count}>歌曲 <small>{data.tracks.length}</small>{needle && <small className={styles.matches}>匹配 {visible.length} 首</small>}</span>
             <SearchField value={filter} onChange={setFilter} placeholder="搜索本地音乐" label="筛选本地音乐" className={styles.filter} />
-            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <ViewModeToggle value={viewMode} onChange={next => { locator.clearReveal(); setViewMode(next); }} />
           </div>
         </StickyBar>
       )}
@@ -151,6 +163,8 @@ export function LocalView() {
       ) : (
         <TrackList
           emptyText={data ? '没有匹配的歌曲' : <Spinner size={20} />}
+          reveal={locator.reveal}
+          preserveScrollKey={`library:local:${filter}`}
           rows={visible.map(({ item, track }) => ({
             track,
             meta: <span data-tooltip={item.path}>{track.album || (item.folder ? folderName(item.folder) : '单独打开的文件')}</span>,
@@ -162,6 +176,7 @@ export function LocalView() {
           }))}
         />
       )}
+      <FloatingTrackLocator onLocate={() => void locator.locate()} locating={locator.locating} disabled={Boolean(scanning)} available={Boolean(data) && allTracks.length > 0} />
     </Page>
   );
 }

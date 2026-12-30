@@ -168,8 +168,10 @@ export async function playlistDetail(id: string, offset: number, limit: number):
   if (isChartId(id)) {
     const data = await chartDetail(Number(id), offset, limit);
     const info = record(data.data);
-    const tracks = rows(data.songInfoList).map(mapTrack);
-    const total = num(info.totalNum) ?? tracks.length;
+    const songs = rows(data.songInfoList);
+    const tracks = songs.map(mapTrack);
+    const nextOffset = offset + songs.length;
+    const total = num(info.totalNum) ?? nextOffset;
     return {
       info: {
         kind: 'playlist', id, source: SOURCE, name: text(info.title),
@@ -180,7 +182,7 @@ export async function playlistDetail(id: string, offset: number, limit: number):
         playCount: num(info.listenNum),
         updatedAt: Date.parse(text(info.updateTime)) || undefined,
       },
-      tracks, offset, hasMore: offset + tracks.length < total,
+      tracks, offset, nextOffset, hasMore: songs.length > 0 && nextOffset < total,
     };
   }
   const data = await qqRequest<Raw>('music.srfDissInfo.aiDissInfo', 'uniform_get_Dissinfo', {
@@ -188,8 +190,10 @@ export async function playlistDetail(id: string, offset: number, limit: number):
   });
   const dir = record(data.dirinfo);
   if (!text(dir.id) && !text(dir.title)) throw new QQError('歌单不存在或未公开', 404);
-  const tracks = rows(data.songlist).map(mapTrack);
-  const total = num(data.total_song_num ?? dir.songnum) ?? tracks.length;
+  const songs = rows(data.songlist);
+  const tracks = songs.map(mapTrack);
+  const nextOffset = offset + songs.length;
+  const total = num(data.total_song_num ?? dir.songnum) ?? nextOffset;
   const creator = record(dir.creator);
   return {
     info: {
@@ -204,7 +208,7 @@ export async function playlistDetail(id: string, offset: number, limit: number):
       createdAt: num(dir.ctime) ? Number(dir.ctime) * 1000 : undefined,
       updatedAt: num(dir.mtime) ? Number(dir.mtime) * 1000 : undefined,
     },
-    tracks, offset, hasMore: offset + tracks.length < total,
+    tracks, offset, nextOffset, hasMore: songs.length > 0 && nextOffset < total,
   };
 }
 

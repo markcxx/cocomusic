@@ -7,8 +7,10 @@ import { ErrorState, SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
 import { fadeSwap } from '@/components/common/motion';
 import { Tabs } from '@/components/common/Tabs';
+import { useTrackLocator } from '@/components/collection/use-track-locator';
 import { useNavigation } from '@/components/layout/navigation';
 import { CardGrid } from '@/components/music/CardGrid';
+import { FloatingTrackLocator } from '@/components/music/FloatingTrackLocator';
 import { PlaylistCard } from '@/components/music/PlaylistCard';
 import { SongTable } from '@/components/music/SongTable';
 import { usePlayer } from '@/components/player/player-store';
@@ -17,6 +19,7 @@ import { Button, ListFooter, toast } from '@/components/ui';
 import { MvList } from '@/components/mv/MvGrid';
 import { catalogApi, mvApi, useCatalog, type CatalogAlbum, type CatalogSource, type CatalogTrack } from '@/lib/catalog-client';
 import { useInfiniteList, useReachEnd } from '@/lib/hooks';
+import { useSettings } from '@/lib/settings';
 import { toTrack } from '@/lib/to-track';
 import styles from './ArtistView.module.css';
 
@@ -25,14 +28,37 @@ const MV_PAGE = 24;
 type Tab = (typeof tabs)[number];
 
 function Songs({ id, source }: { id: string; source?: CatalogSource }) {
-  const load = useCallback((offset: number, signal: AbortSignal) => catalogApi.artistSongs(id, offset, 50, signal, source), [id, source]);
-  const list = useInfiniteList<CatalogTrack>(`artist-songs:${source ?? ''}:${id}`, load);
-  const tracks = useMemo(() => list.items.map(toTrack), [list.items]);
-  const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore]);
+  const player = usePlayer();
+  const preferredSource = useSettings().catalogSource;
+  const resolvedSource = source ?? preferredSource;
+  const scope = `artist-songs:${resolvedSource}:${id}`;
+  const load = useCallback((offset: number, signal: AbortSignal) => catalogApi.artistSongs(id, offset, 50, signal, resolvedSource), [id, resolvedSource]);
+  const list = useInfiniteList<CatalogTrack>(scope, load);
+  const readMore = list.loadMore;
+  const tracks = useMemo(() => {
+    const seen = new Set<string>();
+    return list.items.map(toTrack).filter(track => {
+      if (seen.has(track.id)) return false;
+      seen.add(track.id);
+      return true;
+    });
+  }, [list.items]);
+  const loadMore = useCallback(async () => {
+    const page = await readMore();
+    return page ? { ...page, items: page.items.map(toTrack) } : null;
+  }, [readMore]);
+  const locator = useTrackLocator({
+    scope, track: player.track,
+    list: { items: tracks, nextOffset: list.nextOffset, hasMore: list.hasMore, loadMore },
+    blocked: !player.playing || list.loading || list.refreshing,
+    onFound: () => undefined,
+  });
+  const sentinel = useReachEnd(() => { if (!locator.locating && !list.refreshing) void list.loadMore(); }, [list.items.length, list.hasMore, list.refreshing, locator.locating, scope]);
   if (list.error && !list.items.length) return <ErrorState message={list.error} onRetry={list.retry} />;
   return (
     <>
-      <SongTable tracks={tracks} loading={list.loading} animateFrom={Math.max(0, list.items.length - 50)} />
+      <FloatingTrackLocator onLocate={() => void locator.locate()} locating={locator.locating} disabled={list.loading || list.refreshing} available={!list.loading && (tracks.length > 0 || list.hasMore)} />
+      <SongTable tracks={tracks} loading={list.loading} animateFrom={Math.max(0, list.items.length - 50)} reveal={locator.reveal} preserveScrollKey={scope} />
       <div ref={sentinel}><ListFooter error={list.error} onRetry={list.retry} loading={list.loadingMore} done={!list.loading && !list.hasMore && list.items.length > 0} doneText={`共 ${list.items.length} 首`} /></div>
     </>
   );

@@ -15,6 +15,7 @@ type Store = { deviceId: string; sessions: Partial<Record<CatalogSource, Platfor
 const dir = process.env.COCO_DATA_DIR || path.join(os.homedir(), '.cocomusic');
 const file = path.join(dir, 'sessions.json');
 let store: Store | null = null;
+let lastSavedAt = 0;
 /** Platforms whose login was dropped because the platform rejected it (not a user logout). */
 const expired = new Set<CatalogSource>();
 
@@ -43,7 +44,11 @@ export const session = {
   // Route modules, dev reloads and helper processes must see newer logins.
   get(source: CatalogSource) { return load(true).sessions[source]; },
   set(source: CatalogSource, cookie: Record<string, string>, profile?: UserProfile) {
-    load(true).sessions[source] = { cookie, profile, savedAt: Date.now() };
+    const current = load(true).sessions[source];
+    lastSavedAt = Math.max(lastSavedAt, current?.savedAt ?? 0);
+    const savedAt = Math.max(Date.now(), lastSavedAt + 1);
+    lastSavedAt = savedAt;
+    load().sessions[source] = { cookie, profile, savedAt };
     expired.delete(source);
     save();
   },
@@ -62,12 +67,14 @@ export const session = {
     return true;
   },
   /** `expired`: the platform rejected the credentials, so the UI should tell the user. */
-  clear(source: CatalogSource, options: { expired?: boolean } = {}) {
+  clear(source: CatalogSource, options: { expired?: boolean; expectedSavedAt?: number } = {}) {
     const current = load(true);
+    if (options.expectedSavedAt !== undefined && current.sessions[source]?.savedAt !== options.expectedSavedAt) return false;
     if (options.expired && current.sessions[source]) expired.add(source);
     else expired.delete(source);
     delete current.sessions[source];
     save();
+    return true;
   },
   /** True once after the login was dropped as expired. */
   takeExpired(source: CatalogSource) {

@@ -19,7 +19,8 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
       data: { show_portrait_mv: 1, show_type_total: 1, filter_original_remarks: 1, area_code: 1, pagesize, rank_cid: 0, type: 1, page, rank_id: Number(rankId) },
     });
     const data = record(json.data);
-    return { tracks: rows(data.songlist).map(mapRichSong), total: num(data.total) ?? 0 };
+    const songs = rows(data.songlist);
+    return { tracks: songs.map(mapRichSong), consumed: songs.length, total: num(data.total) ?? 0 };
   }
 
   async function rankList() {
@@ -157,17 +158,21 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
     const data = record(info.data);
     if (!text(data.rankname)) throw new KugouError('榜单不存在', 404);
     const start = (page - 1) * limit;
+    const total = songs.total || start + songs.consumed;
+    // This endpoint accepts page numbers, so a short page still consumes its
+    // requested window. The cursor must remain aligned to the next page.
+    const nextOffset = songs.consumed ? Math.min(start + limit, total) : start;
     return {
       info: {
         kind: 'playlist', id, source: SOURCE, name: text(data.rankname),
         cover: image(data.img_9 ?? data.banner_9 ?? data.imgurl, 480),
         description: text(data.intro).replace(/\r/g, '') || undefined,
         owner: { name: '酷狗音乐' },
-        trackCount: songs.total || songs.tracks.length,
+        trackCount: total,
         playCount: num(data.play_times),
         updatedAt: num(data.timestamp) ? Number(data.timestamp) * 1000 : undefined,
       },
-      tracks: songs.tracks, offset: start, hasMore: start + songs.tracks.length < songs.total,
+      tracks: songs.tracks, offset: start, nextOffset, hasMore: songs.consumed > 0 && nextOffset < total,
     };
   }
 
@@ -190,6 +195,7 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
     const listid = Number(meta.list_create_listid ?? collection?.[2]);
     let files: Raw[];
     let count: number | undefined;
+    let start = offset;
     if (limit === undefined) {
       if (own) {
         files = await cloudListFiles(client, userid, token, listid);
@@ -207,9 +213,10 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
       // The source records seconds. On ties, use the same reverse list order as favorites.
       files.reverse().sort((a, b) => (num(b.collecttime) ?? 0) - (num(a.collecttime) ?? 0));
     } else if (own) {
+      start = Math.floor(offset / limit) * limit;
       const songs = await kugouRequest<Raw>({
         method: 'POST', path: '/v4/get_list_all_file_v3', router: 'cloudlist.service.kugou.com',
-        data: { listid, userid: Number(userid), token, type: 0, page: Math.floor(offset / limit) + 1, pagesize: limit, area_code: 1, allplatform: 1, show_cover: 1 },
+        data: { listid, userid: Number(userid), token, type: 0, page: start / limit + 1, pagesize: limit, area_code: 1, allplatform: 1, show_cover: 1 },
       });
       const data = record(songs.data);
       files = rows(data.info);
@@ -220,7 +227,12 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
       count = page.count ?? num(meta.count);
     }
     const tracks = files.map(mapListSong).filter(track => validId(SOURCE, 'song', track.id));
-    const total = count ?? tracks.length;
+    const total = count ?? start + files.length;
+    // Public lists accept raw offsets; authenticated lists accept page numbers.
+    // Neither cursor may depend on the number of tracks left after filtering.
+    const nextOffset = limit !== undefined && own && files.length
+      ? Math.min(start + limit, total)
+      : start + files.length;
     return {
       info: {
         kind: 'playlist', id, source: SOURCE, name: text(meta.name),
@@ -234,7 +246,7 @@ export function createKugouCatalog(client: KugouClient = createKugouClient()) {
         createdAt: num(meta.create_time) ? Number(meta.create_time) * 1000 : undefined,
         updatedAt: num(meta.update_time) ? Number(meta.update_time) * 1000 : undefined,
       },
-      tracks, offset, hasMore: offset + tracks.length < total,
+      tracks, offset: start, nextOffset, hasMore: limit !== undefined && files.length > 0 && nextOffset < total,
     };
   }
 

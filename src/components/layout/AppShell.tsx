@@ -40,6 +40,7 @@ function ContentSheet({ children }: { children: ReactNode }) {
   return (
     <main className={`glass ${styles.sheet}`}>
       <ScrollArea id="content-sheet" className={styles.scroll} onScrollTop={rememberScroll}>{children}</ScrollArea>
+      <div id="content-sheet-overlay" className={styles.contentActions} />
     </main>
   );
 }

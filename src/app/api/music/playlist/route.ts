@@ -6,13 +6,17 @@ import { session } from '@/server/music/session';
 
 export const dynamic = 'force-dynamic';
 
-/** Read aligned upstream pages so reversing a playlist includes its unloaded tail. */
+/** Follow upstream slots so reversing a playlist includes its unloaded tail. */
 async function fullPlaylist(provider: CatalogProvider, id: string) {
   const size = 200;
   const first = await provider.playlistDetail(id, 0, size);
   const tracks = [...first.tracks];
   let page = first;
-  for (let offset = size; page.hasMore && offset < first.info.trackCount; offset += size) {
+  let offset = 0;
+  while (page.hasMore) {
+    const nextOffset = page.nextOffset ?? offset + size;
+    if (nextOffset <= offset || nextOffset >= first.info.trackCount) break;
+    offset = nextOffset;
     page = await provider.playlistDetail(id, offset, size);
     tracks.push(...page.tracks);
   }
@@ -42,7 +46,8 @@ export function GET(request: NextRequest) {
       const tracks = reverse
         ? detail.tracks.slice(Math.max(0, total - end), Math.max(0, total - offset)).reverse()
         : detail.tracks.slice(offset, end);
-      return { ...detail, tracks, offset, hasMore: end < total };
+      const nextOffset = offset + tracks.length;
+      return { ...detail, tracks, offset, nextOffset, hasMore: nextOffset < total };
     }
     return cached(`${provider.source}:playlist:${id}:${offset}:${limit}:${viewer}`, () => provider.playlistDetail(id, offset, limit));
   });

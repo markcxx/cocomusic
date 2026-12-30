@@ -10,16 +10,24 @@ export async function playlistDetail(id: string, offset: number, limit: number):
   const data = await neteaseRequest<Raw>('/v6/playlist/detail', { id, n: 100000, s: 0 }, { crypto: 'api' });
   const playlist = record(data.playlist);
   if (!text(playlist.id)) throw new NeteaseError('歌单不存在或未公开', 404);
-  const ids = rows(playlist.trackIds).map(item => text(item.id)).filter(Boolean);
-  const pageIds = ids.slice(offset, offset + limit);
-  const songs = pageIds.length
-    ? rows((await neteaseRequest<Raw>('/v3/song/detail', { c: JSON.stringify(pageIds.map(songId => ({ id: Number(songId) }))) })).songs)
-    : rows(playlist.tracks).slice(offset, offset + limit);
+  // Keep every ID slot until after slicing: missing IDs and song bodies must not
+  // move the next page back into a range that has already been consumed.
+  const ids = rows(playlist.trackIds).map(item => text(item.id));
+  const pageSlots = ids.slice(offset, offset + limit);
+  const pageIds = pageSlots.filter(Boolean);
+  let songs: Raw[];
+  if (pageIds.length) {
+    songs = rows((await neteaseRequest<Raw>('/v3/song/detail', { c: JSON.stringify(pageIds.map(songId => ({ id: Number(songId) }))) })).songs);
+  } else {
+    songs = ids.length ? [] : rows(playlist.tracks).slice(offset, offset + limit);
+  }
   // song/detail does not guarantee order; restore the playlist's order.
   const byId = new Map(songs.map(song => [text(song.id), song]));
-  const ordered = pageIds.length ? pageIds.map(songId => byId.get(songId)).filter((song): song is Raw => Boolean(song)) : songs;
+  const ordered = ids.length ? pageIds.map(songId => byId.get(songId)).filter((song): song is Raw => Boolean(song)) : songs;
   const creator = record(playlist.creator);
-  const total = num(playlist.trackCount) ?? ids.length;
+  const total = num(playlist.trackCount) ?? (ids.length || rows(playlist.tracks).length);
+  const consumed = ids.length ? pageSlots.length : songs.length;
+  const nextOffset = offset + consumed;
   return {
     info: {
       kind: 'playlist',
@@ -38,7 +46,8 @@ export async function playlistDetail(id: string, offset: number, limit: number):
     },
     tracks: ordered.map(song => mapTrack(song)),
     offset,
-    hasMore: offset + ordered.length < Math.min(total, ids.length || total),
+    nextOffset,
+    hasMore: consumed > 0 && nextOffset < Math.min(total, ids.length || total),
   };
 }
 
