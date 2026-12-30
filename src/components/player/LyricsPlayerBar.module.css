@@ -44,6 +44,13 @@
   line-height: 1.35;
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .meta strong {
   overflow: hidden;
   font-size: var(--fs-xl);
@@ -51,6 +58,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #fff;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.titleRow:hover [data-track-title-copy],
+.titleRow:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .meta > span {

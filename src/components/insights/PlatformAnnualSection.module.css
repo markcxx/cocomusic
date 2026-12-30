@@ -254,6 +254,10 @@
 }
 
 .kpiSong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.35;
@@ -263,12 +267,29 @@
   text-overflow: ellipsis;
 }
 
+.kpiSong > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.kpiSong:hover [data-track-title-copy],
+.kpiSong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .kpiSub {
   font-size: 11.5px;
   color: var(--text-muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ───────── QQ Highlights Row ───────── */
@@ -557,7 +578,7 @@
   background: transparent;
   text-align: left;
   overflow: hidden;
-  cursor: pointer;
+  cursor: default;
 }
 
 .trackBar {
@@ -619,6 +640,16 @@
   flex-shrink: 0;
 }
 
+.trackCoverButton {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+
 .trackPlayIcon {
   position: absolute;
   inset: 0;
@@ -635,6 +666,10 @@
   opacity: 1;
 }
 
+.trackCoverButton:focus-visible .trackPlayIcon {
+  opacity: 1;
+}
+
 .trackMeta {
   display: flex;
   flex: 1;
@@ -644,6 +679,10 @@
 }
 
 .trackMeta strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-strong);
@@ -652,12 +691,29 @@
   text-overflow: ellipsis;
 }
 
+.trackTitleText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.trackMeta strong:hover [data-track-title-copy],
+.trackMeta strong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .trackMeta small {
   font-size: 11.5px;
   color: var(--text-muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .trackCount {

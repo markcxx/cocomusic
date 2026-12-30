@@ -5,11 +5,12 @@ import { usePlayingCoverAccent } from '@/components/settings/CoverAccent';
 import { useFluentStyle } from '@/components/settings/ApplyAppearance';
 import { useAccount } from '@/components/account/account-store';
 import { useNavigation } from '@/components/layout/navigation';
-import { playModes, usePlaybackPosition, usePlayer, type PlayMode } from '@/components/player/player-store';
+import { playModes, usePlayer, type PlayMode } from '@/components/player/player-store';
 import { useTrackLyrics } from '@/components/player/use-track-lyrics';
 import { useLatest } from '@/lib/use-latest';
 import { desktopLyricColor, settings as appSettings, useSettings } from '@/lib/settings';
 import { activeLineIndex, lineProgress } from '@/server/music/lrc';
+import { useSystemPlaybackClock } from './use-system-playback-clock';
 
 /**
  * Keeps the OS surfaces in sync with the player (desktop only):
@@ -22,15 +23,15 @@ import { activeLineIndex, lineProgress } from '@/server/music/lrc';
 export function SystemBridge() {
   const player = usePlayer();
   const { track, playing, mode, trial } = player;
+  const position = useSystemPlaybackClock(player.audioElement, track.id, playing);
   const account = useAccount();
   const { navigate } = useNavigation();
   const prefs = useSettings();
   const coverAccent = usePlayingCoverAccent();
   const fluent = useFluentStyle();
   const lyrics = useTrackLyrics(track);
-  const position = usePlaybackPosition();
-
-  // Only the line index matters, so this re-renders the bridge once per lyric line, not per frame.
+  // Only the sampled clock drives OS lyric updates; the visible player keeps
+  // its independent frame-rate position subscription.
   const lines = lyrics.data?.lines;
   const synced = Boolean(lyrics.data?.synced);
   const time = position + (trial?.start ?? 0) + 0.15 + prefs.lyricsOffset;

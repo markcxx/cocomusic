@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cover } from '@/components/common/Cover';
 import { AnimatedNumber } from '@/components/insights/AnimatedNumber';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { toast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { AnnualReport } from '@/lib/me-client';
@@ -658,7 +659,7 @@ export function AnnualReportExperience({
                           </span>
                         </motion.div>
                         <motion.p className={styles.bodyText} variants={itemVar}>
-                          那天循环最多的是 <strong>《{report.busiestDay.topTitle}》</strong>
+                          那天循环最多的是 <strong className={styles.peakTrackTitle}><span>《{report.busiestDay.topTitle}》</span><TrackTitleCopy title={report.busiestDay.topTitle} /></strong>
                         </motion.p>
                       </>
                     )}
@@ -725,7 +726,7 @@ export function AnnualReportExperience({
                           </span>
                           <span className={styles.infoPill}>{formatMonthDayZh(report.lateNightTrack.playedAt)} 凌晨</span>
                         </motion.div>
-                        <motion.div className={styles.trackGlassPill} variants={itemVar}>
+                        <motion.div className={styles.trackGlassPill} data-interactive="true" variants={itemVar} onPointerDownCapture={stopInteractive}>
                           <Cover
                             src={report.lateNightTrack.cover}
                             seed={report.lateNightTrack.title}
@@ -733,7 +734,10 @@ export function AnnualReportExperience({
                             radius={10}
                           />
                           <div className={styles.trackGlassMeta}>
-                            <strong>《{report.lateNightTrack.title}》</strong>
+                            <div className={styles.reportTrackTitle}>
+                              <strong>《{report.lateNightTrack.title}》</strong>
+                              <TrackTitleCopy title={report.lateNightTrack.title} />
+                            </div>
                             <span>{report.lateNightTrack.artist}</span>
                           </div>
                         </motion.div>
@@ -756,8 +760,11 @@ export function AnnualReportExperience({
                               radius={12}
                             />
                           </div>
-                          <div className={styles.songCardMeta}>
-                            <h2 className={styles.songCardTitle}>{report.topTrack.title}</h2>
+                          <div className={styles.songCardMeta} data-interactive="true" onPointerDownCapture={stopInteractive}>
+                            <div className={styles.reportTrackTitle}>
+                              <h2 className={styles.songCardTitle}>{report.topTrack.title}</h2>
+                              <TrackTitleCopy title={report.topTrack.title} />
+                            </div>
                             <span className={styles.songCardArtist}>{report.topTrack.artist}</span>
                           </div>
                         </motion.div>

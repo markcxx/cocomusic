@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { ChevronRight, Minus, Play, Triangle } from 'lucide-react';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { riseItem } from '@/components/common/motion';
 import { useNavigation } from '@/components/layout/navigation';
 import { usePlayer } from '@/components/player/player-store';
@@ -59,14 +60,17 @@ export function ChartCard({ chart }: { chart: CatalogChart }) {
             const current = player.track.id === track.id;
             return (
               <li key={track.id}>
-                <button type="button" className={cn(styles.row, current && styles.rowCurrent)} onClick={() => player.play(track, queue)}>
-                  <span className={styles.rank}>{current && player.playing ? <Equalizer /> : entry.rank}</span>
-                  <span className={styles.song}>
-                    <strong>{track.title}</strong>
-                    <span> — {track.artist}</span>
+                <div className={cn(styles.row, current && styles.rowCurrent)}>
+                  <button type="button" className={styles.rank} onClick={() => player.play(track, queue)} aria-label={`播放${track.title} - ${track.artist}`}>{current && player.playing ? <Equalizer /> : entry.rank}</button>
+                  <span className={styles.song} onDoubleClick={() => { if (!window.getSelection()?.toString()) player.play(track, queue); }}>
+                    <span className={styles.songText}>
+                      <strong>{track.title}</strong>
+                      <span> — {track.artist}</span>
+                    </span>
+                    <TrackTitleCopy title={track.title} />
                   </span>
                   <TrendMark trend={entry.trend} />
-                </button>
+                </div>
               </li>
             );
           })}

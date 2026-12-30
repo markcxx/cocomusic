@@ -636,10 +636,6 @@
 }
 
 .openRowClickable {
-  cursor: pointer;
-}
-
-.openRowClickable:disabled {
   cursor: default;
 }
 
@@ -683,6 +679,16 @@
   flex-shrink: 0;
 }
 
+.openCoverButton {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
 .openCover {
   flex-shrink: 0;
 }
@@ -699,7 +705,8 @@
   transition: opacity 140ms ease;
 }
 
-.openRowClickable:hover:not(:disabled) .openPlay {
+.openRowClickable:hover .openPlay,
+.openRowClickable:focus-within .openPlay {
   opacity: 1;
 }
 
@@ -712,6 +719,10 @@
 }
 
 .openMeta strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-strong);
@@ -720,12 +731,29 @@
   text-overflow: ellipsis;
 }
 
+.openTitleText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.openMeta strong:hover [data-track-title-copy],
+.openMeta strong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .openMeta small {
   font-size: 11.5px;
   color: var(--text-muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .openVal {

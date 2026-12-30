@@ -55,6 +55,93 @@ async function get<T>(path: string, params: Record<string, string | number | und
   return data as T;
 }
 
+type SongMetadata = Lyrics | SongStats;
+type MetadataRequest = { controller: AbortController; promise: Promise<SongMetadata>; consumers: number };
+const SONG_METADATA_CAPACITY = 64;
+const SONG_METADATA_TTL = { lyrics: 5 * 60_000, stats: 30_000 };
+const metadataResults = new Map<string, { value: SongMetadata; expiresAt: number }>();
+const metadataRequests = new Map<string, MetadataRequest>();
+
+/**
+ * Only public lyrics and aggregate counts are shared. Personal likes stay in
+ * the account store; streams, comments and library requests are never cached here.
+ * Resolve the platform before starting a request so queued songs keep their own.
+ */
+function songMetadata<T extends SongMetadata>(section: keyof typeof SONG_METADATA_TTL, id: string, signal?: AbortSignal, from: CatalogSource = currentSource()): Promise<T> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  const key = JSON.stringify([from, section, id]);
+  const now = Date.now();
+  for (const [storedKey, entry] of metadataResults) if (entry.expiresAt <= now) metadataResults.delete(storedKey);
+  const cached = metadataResults.get(key);
+  if (cached) {
+    metadataResults.delete(key);
+    metadataResults.set(key, cached);
+    return Promise.resolve(cached.value as T);
+  }
+
+  let pending = metadataRequests.get(key);
+  if (!pending) {
+    // Keep active consumers intact at capacity; additional keys use an ordinary
+    // uncached request instead of growing the map or cancelling another song.
+    if (metadataRequests.size >= SONG_METADATA_CAPACITY) return get<T>('song', { id, section }, signal, from);
+    const controller = new AbortController();
+    const request = get<SongMetadata>('song', { id, section }, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]), from);
+    const entry: MetadataRequest = { controller, consumers: 0, promise: request };
+    entry.promise = request.then(
+      value => {
+        if (metadataRequests.get(key) === entry) {
+          metadataRequests.delete(key);
+          if (!controller.signal.aborted) {
+            metadataResults.set(key, { value, expiresAt: Date.now() + SONG_METADATA_TTL[section] });
+            while (metadataResults.size > SONG_METADATA_CAPACITY) metadataResults.delete(metadataResults.keys().next().value!);
+          }
+        }
+        return value;
+      },
+      error => {
+        if (metadataRequests.get(key) === entry) metadataRequests.delete(key);
+        throw error;
+      },
+    );
+    metadataRequests.set(key, entry);
+    pending = entry;
+  }
+  return consumeMetadata<T>(key, pending, signal);
+}
+
+/** An unmount must cancel only its own wait, not another mounted consumer. */
+function consumeMetadata<T extends SongMetadata>(key: string, entry: MetadataRequest, signal?: AbortSignal): Promise<T> {
+  entry.consumers += 1;
+  return new Promise<T>((resolve, reject) => {
+    let active = true;
+    const release = () => {
+      active = false;
+      signal?.removeEventListener('abort', cancel);
+      entry.consumers -= 1;
+      if (entry.consumers === 0 && metadataRequests.get(key) === entry) {
+        metadataRequests.delete(key);
+        entry.controller.abort();
+      }
+    };
+    const cancel = () => {
+      if (!active) return;
+      release();
+      reject(signal?.reason);
+    };
+    entry.promise.then(value => {
+      if (!active) return;
+      release();
+      resolve(value as T);
+    }, error => {
+      if (!active) return;
+      release();
+      reject(error);
+    });
+    signal?.addEventListener('abort', cancel, { once: true });
+    if (signal?.aborted) cancel();
+  });
+}
+
 async function send<T>(path: string, body: unknown, from: CatalogSource): Promise<T> {
   const response = await fetch(`/api/music/${path}?${new URLSearchParams({ source: from })}`, {
     method: 'POST',
@@ -120,8 +207,8 @@ export const catalogApi = {
   sharedPlaylist: (text: string, signal?: AbortSignal) => get<{ source: CatalogSource; id: string }>('share', { text }, signal),
   searchDiscovery: (signal?: AbortSignal, from?: CatalogSource) => get<SearchDiscovery>('search/hot', {}, signal, from),
   songSource: (id: string, signal?: AbortSignal, quality?: AudioQuality, from?: CatalogSource) => get<SongSource>('song', { id, section: 'url', quality }, signal, from),
-  lyrics: (id: string, signal?: AbortSignal, from?: CatalogSource) => get<Lyrics>('song', { id, section: 'lyrics' }, signal, from),
-  songStats: (id: string, signal?: AbortSignal, from?: CatalogSource) => get<SongStats>('song', { id, section: 'stats' }, signal, from),
+  lyrics: (id: string, signal?: AbortSignal, from?: CatalogSource) => songMetadata<Lyrics>('lyrics', id, signal, from),
+  songStats: (id: string, signal?: AbortSignal, from?: CatalogSource) => songMetadata<SongStats>('stats', id, signal, from),
 };
 
 export type Resource<T> = { data: T | null; loading: boolean; error: string; retry: () => void };

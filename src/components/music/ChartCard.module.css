@@ -179,16 +179,29 @@
   transition: background-color 160ms ease, transform 200ms ease;
 }
 
+.rank {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 22px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
 .row:hover {
   background: rgba(var(--accent-rgb), 0.12);
   transform: translateX(2px);
 }
 
 .rank {
-  display: inline-flex;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  appearance: none;
 }
 
 .rowCurrent .rank,
@@ -197,18 +210,40 @@
 }
 
 .song {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  width: 100%;
+}
+
+.songText {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .song strong {
   font-weight: 400;
   color: var(--text-strong);
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .song span {
   color: var(--text-secondary);
+}
+
+.song:hover [data-track-title-copy],
+.song:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .trendUp,

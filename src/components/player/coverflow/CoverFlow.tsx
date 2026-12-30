@@ -4,6 +4,7 @@ import { animate, useMotionValue, type AnimationPlaybackControls } from 'framer-
 import { Pause, Play } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { useSettings } from '@/lib/settings';
 import { useLatest } from '@/lib/use-latest';
 import type { Track } from '@/types/music';
@@ -427,9 +428,11 @@ export function CoverFlow({ drawer, viewport, closing, onRequestClose, onClosed 
       <div ref={captionRef} className={styles.caption} style={{ opacity: 0 }} aria-live="polite">
         {shown && (
           <>
-            <strong key={shown.id}>{shown.title}</strong>
+            <div className={styles.captionTitle} key={shown.id}>
+              <strong>{shown.title}</strong>
+              <TrackTitleCopy title={shown.title} />
+            </div>
             <span>{shown.artist}{shown.album ? ` · ${shown.album}` : ''}</span>
-            <small>{centre + 1} / {count} · 滚动或拖动浏览 · 点击中间封面播放 · Esc 收起</small>
           </>
         )}
       </div>

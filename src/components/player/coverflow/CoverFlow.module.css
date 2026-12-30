@@ -230,27 +230,42 @@
   pointer-events: none;
 }
 
-.caption strong,
+.captionTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.captionTitle strong,
 .caption span {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-.caption strong {
+.captionTitle strong {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--fs-heading);
   font-weight: 600;
   animation: fadeIn 240ms ease both;
 }
 
+.captionTitle:hover [data-track-title-copy],
+.captionTitle:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .caption span {
   font-size: var(--fs-md);
   color: rgba(255, 255, 255, 0.62);
-}
-
-.caption small {
-  margin-top: 6px;
-  font-size: var(--fs-sm);
-  color: rgba(255, 255, 255, 0.36);
 }

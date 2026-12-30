@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { useInfiniteList, type InfiniteState, type Page } from './hooks.ts';
+import { clearInfiniteListSnapshotCache, useInfiniteList, type InfiniteState, type Page } from './hooks.ts';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+beforeEach(() => clearInfiniteListSnapshotCache());
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -37,6 +38,137 @@ test('pagination reports errors, retries the same offset and prevents duplicate 
     assert.deepEqual(list.items, [1, 2]);
     assert.equal(list.error, '');
     assert.equal(list.hasMore, false);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
+
+test('returning to the exact list shows its cached prefix while a background refresh replaces it atomically', async () => {
+  let list!: InfiniteState<number>;
+  const offsets: number[] = [];
+  const replacement = deferred<Page<number>>();
+  let refresh = false;
+  const load = (offset: number) => {
+    offsets.push(offset);
+    if (!refresh) return Promise.resolve(offset === 0
+      ? { items: [1, 2], total: 3, hasMore: true, nextOffset: 2 }
+      : { items: [3], total: 3, hasMore: false, nextOffset: 3 });
+    if (offset === 0) return replacement.promise;
+    return Promise.resolve({ items: [20], total: 2, hasMore: false, nextOffset: 3 });
+  };
+  function Probe() { list = useInfiniteList('playlist:qq:42:false:session-1', load); return null; }
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => { root = create(createElement(Probe)); });
+    await act(async () => { await list.loadMore(); });
+    assert.deepEqual(list.items, [1, 2, 3]);
+    await act(async () => root.unmount());
+
+    refresh = true;
+    await act(async () => { root = create(createElement(Probe)); });
+    assert.deepEqual(list.items, [1, 2, 3], 'cached rows are available immediately on return');
+    assert.equal(list.loading, false);
+    assert.equal(list.refreshing, true);
+    await act(async () => {
+      replacement.resolve({ items: [10], total: 2, hasMore: true, nextOffset: 2 });
+    });
+    assert.deepEqual(offsets, [0, 2, 0, 2]);
+    assert.deepEqual(list.items, [10, 20], 'the replacement prefix publishes as one complete result');
+    assert.equal(list.refreshing, false);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
+
+test('snapshot cache is isolated by the complete list key', async () => {
+  let list!: InfiniteState<number>;
+  const blocked = deferred<Page<number>>();
+  const loadOld = async () => ({ items: [7], total: 1, hasMore: false });
+  function Probe({ name, load }: { name: string; load: (offset: number, signal: AbortSignal) => Promise<Page<number>> }) {
+    list = useInfiniteList(name, load);
+    return null;
+  }
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => { root = create(createElement(Probe, { name: 'playlist:qq:old:session-1', load: loadOld })); });
+    assert.deepEqual(list.items, [7]);
+    await act(async () => root.unmount());
+    await act(async () => { root = create(createElement(Probe, { name: 'playlist:qq:new:session-1', load: () => blocked.promise })); });
+    assert.deepEqual(list.items, []);
+    assert.equal(list.loading, true);
+    await act(async () => root.unmount());
+  } finally { if (root) await act(async () => root.unmount()); }
+});
+
+test('expired snapshots are never shown and are refreshed from the network', async () => {
+  let list!: InfiniteState<number>;
+  const originalNow = Date.now;
+  let now = 100_000;
+  Date.now = () => now;
+  let calls = 0;
+  const pending = deferred<Page<number>>();
+  const load = () => {
+    calls += 1;
+    return calls === 1 ? Promise.resolve({ items: [1], total: 1, hasMore: false }) : pending.promise;
+  };
+  function Probe() { list = useInfiniteList('short-ttl', load); return null; }
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => { root = create(createElement(Probe)); });
+    assert.deepEqual(list.items, [1]);
+    await act(async () => root.unmount());
+    now += 15_001;
+    await act(async () => { root = create(createElement(Probe)); });
+    assert.deepEqual(list.items, []);
+    assert.equal(list.loading, true);
+    assert.equal(calls, 2);
+    await act(async () => { pending.resolve({ items: [2], total: 1, hasMore: false }); });
+    assert.deepEqual(list.items, [2]);
+  } finally {
+    Date.now = originalNow;
+    if (root) await act(async () => root.unmount());
+  }
+});
+
+test('snapshot cache evicts the least recently used list when its entry bound is reached', async () => {
+  let list!: InfiniteState<number>;
+  const blocked = deferred<Page<number>>();
+  let list2Calls = 0;
+  const load = (name: string) => () => {
+    if (name === 'list-2' && ++list2Calls > 1) return blocked.promise;
+    return Promise.resolve({ items: [Number(name.slice(5))], total: 1, hasMore: false });
+  };
+  function Probe({ name }: { name: string }) { list = useInfiniteList(name, load(name)); return null; }
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => { root = create(createElement(Probe, { name: 'list-0' })); });
+    assert.deepEqual(list.items, [0]);
+    for (let index = 1; index <= 12; index += 1) {
+      await act(async () => { root.update(createElement(Probe, { name: `list-${index}` })); });
+      assert.deepEqual(list.items, [index]);
+    }
+    await act(async () => { root.update(createElement(Probe, { name: 'list-1' })); });
+    assert.deepEqual(list.items, [1], 'access refreshes list-1 recency');
+    await act(async () => { root.update(createElement(Probe, { name: 'list-13' })); });
+    assert.deepEqual(list.items, [13]);
+    await act(async () => { root.update(createElement(Probe, { name: 'list-2' })); });
+    assert.deepEqual(list.items, [], 'the least recently used list was evicted rather than retained indefinitely');
+    assert.equal(list.loading, true);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
+
+test('local removals are included in the snapshot shown when the list is revisited', async () => {
+  let list!: InfiniteState<number>;
+  const replacement = deferred<Page<number>>();
+  let revisit = false;
+  const load = () => revisit ? replacement.promise : Promise.resolve({ items: [1, 2, 3], total: 3, hasMore: false });
+  function Probe() { list = useInfiniteList('playlist:local:abc', load); return null; }
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => { root = create(createElement(Probe)); });
+    await act(async () => { list.removeWhere(item => item === 2); });
+    assert.deepEqual(list.items, [1, 3]);
+    await act(async () => root.unmount());
+    revisit = true;
+    await act(async () => { root = create(createElement(Probe)); });
+    assert.deepEqual(list.items, [1, 3]);
+    assert.equal(list.refreshing, true);
   } finally { if (root) await act(async () => root.unmount()); }
 });
 

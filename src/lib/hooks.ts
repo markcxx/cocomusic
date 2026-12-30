@@ -40,6 +40,55 @@ export type Page<T> = { items: T[]; total: number; hasMore: boolean; nextOffset?
 type ResolvedPage<T> = Page<T> & { nextOffset: number };
 type State<T> = ResolvedPage<T> & { request: string; loadingMore: boolean; readonly refreshing: boolean; error: string; retry?: 'more' | 'refresh' };
 type Request<T> = { request: string; controller: AbortController; promise?: Promise<Page<T> | null> };
+type ListSnapshot<T> = Pick<State<T>, 'items' | 'total' | 'nextOffset' | 'hasMore' | 'request'> & { storedAt: number };
+
+const LIST_SNAPSHOT_TTL_MS = 15_000;
+const LIST_SNAPSHOT_MAX_ENTRIES = 12;
+const LIST_SNAPSHOT_MAX_ITEMS = 6_000;
+const LIST_SNAPSHOT_MAX_ITEMS_PER_ENTRY = 2_000;
+
+/** Small stale-while-revalidate cache for a few recently visited paged lists. */
+class ListSnapshotCache<T> {
+  private readonly entries = new Map<string, ListSnapshot<T>>();
+
+  get(request: string, now = Date.now()): ListSnapshot<T> | undefined {
+    const entry = this.entries.get(request);
+    if (!entry) return undefined;
+    if (now - entry.storedAt >= LIST_SNAPSHOT_TTL_MS) {
+      this.entries.delete(request);
+      return undefined;
+    }
+    this.entries.delete(request);
+    this.entries.set(request, entry);
+    return entry;
+  }
+
+  peek(request: string, now = Date.now()): ListSnapshot<T> | undefined {
+    const entry = this.entries.get(request);
+    return entry && now - entry.storedAt < LIST_SNAPSHOT_TTL_MS ? entry : undefined;
+  }
+
+  set(snapshot: Omit<ListSnapshot<T>, 'storedAt'>, now = Date.now()): void {
+    this.entries.delete(snapshot.request);
+    if (snapshot.items.length <= LIST_SNAPSHOT_MAX_ITEMS_PER_ENTRY) {
+      this.entries.set(snapshot.request, { ...snapshot, items: snapshot.items.slice(), storedAt: now });
+    }
+    let itemCount = [...this.entries.values()].reduce((total, entry) => total + entry.items.length, 0);
+    while (this.entries.size > LIST_SNAPSHOT_MAX_ENTRIES || itemCount > LIST_SNAPSHOT_MAX_ITEMS) {
+      const oldestKey = this.entries.keys().next().value as string | undefined;
+      if (oldestKey === undefined) break;
+      itemCount -= this.entries.get(oldestKey)?.items.length ?? 0;
+      this.entries.delete(oldestKey);
+    }
+  }
+
+  clear(): void { this.entries.clear(); }
+}
+
+const listSnapshotCache = new ListSnapshotCache<unknown>();
+
+/** Test and app shutdown hook; normal mutations update their exact cached snapshot. */
+export function clearInfiniteListSnapshotCache(): void { listSnapshotCache.clear(); }
 
 function resolvePage<T>(page: Page<T>, offset: number): ResolvedPage<T> {
   const nextOffset = page.nextOffset ?? offset + page.items.length;
@@ -64,7 +113,11 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
   // waiting for a render between them. Every writer runs in an effect/handler.
   const snapshot = useRef<State<T> | null>(null);
   const pending = useRef<Request<T> | null>(null);
+  const needsRefresh = useRef<string | null>(null);
   const publish = useCallback((next: State<T>) => { snapshot.current = next; setState(next); }, []);
+  const cacheSnapshot = useCallback((value: Pick<State<T>, 'items' | 'total' | 'nextOffset' | 'hasMore' | 'request'>) => {
+    listSnapshotCache.set(value as ListSnapshot<unknown>);
+  }, []);
   const cancel = useCallback(() => {
     pending.current?.controller.abort();
     pending.current = null;
@@ -93,6 +146,8 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
         offset = page.nextOffset;
       } while (page.hasMore && offset < depth);
       publish({ ...page, items, request: active.request, loadingMore: false, refreshing: false, error: '' });
+      cacheSnapshot({ ...page, items, request: active.request });
+      if (needsRefresh.current === active.request) needsRefresh.current = null;
     } catch (error) {
       if (!current(read)) return;
       publish({
@@ -102,14 +157,23 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
     } finally {
       if (pending.current === read) pending.current = null;
     }
-  }, [cancel, current, latestRef, loader, publish]);
+  }, [cacheSnapshot, cancel, current, latestRef, loader, publish]);
 
   useEffect(() => {
     cancel();
-    const before = snapshot.current;
+    let before = snapshot.current?.request === request ? snapshot.current : null;
+    if (!before) {
+      const cached = listSnapshotCache.get(request) as ListSnapshot<T> | undefined;
+      before = cached ? {
+        ...cached, loadingMore: false, refreshing: false, error: '',
+      } : null;
+      snapshot.current = before;
+      needsRefresh.current = before ? request : null;
+    }
     if (paused) {
-      if (before?.request === request && (before.loadingMore || before.refreshing)) publish({ ...before, loadingMore: false, refreshing: false });
-    } else if (before?.request !== request) {
+      if (before && (before.loadingMore || before.refreshing)) publish({ ...before, loadingMore: false, refreshing: false });
+    } else if (!before || needsRefresh.current === request) {
+      needsRefresh.current = null;
       void refresh();
     }
     return cancel;
@@ -129,7 +193,9 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
         if (!current(read)) return null;
         const page = resolvePage(result, before.nextOffset);
         const previous = snapshot.current!;
-        publish({ ...previous, ...page, items: [...previous.items, ...page.items], loadingMore: false, refreshing: false, error: '', retry: undefined });
+        const next = { ...previous, ...page, items: [...previous.items, ...page.items], loadingMore: false, refreshing: false, error: '', retry: undefined };
+        publish(next);
+        cacheSnapshot(next);
         return page;
       } catch (error) {
         if (current(read)) publish({ ...snapshot.current!, loadingMore: false, refreshing: false, error: error instanceof Error ? error.message : '加载更多失败，请重试', retry: 'more' });
@@ -139,7 +205,7 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
       }
     })();
     return read.promise;
-  }, [current, latestRef, loader, publish]);
+  }, [cacheSnapshot, current, latestRef, loader, publish]);
 
   const retry = useCallback(() => {
     if (latestRef.current.paused) return;
@@ -155,29 +221,38 @@ export function useInfiniteList<T>(key: string, loadPage: (offset: number, signa
     const removed = before.items.length - items.length;
     if (!removed) return;
     cancel();
-    publish({ ...before, items, total: Math.max(0, before.total - removed), nextOffset: Math.max(0, before.nextOffset - removed), loadingMore: false, refreshing: false });
-  }, [cancel, latestRef, publish]);
+    const next = { ...before, items, total: Math.max(0, before.total - removed), nextOffset: Math.max(0, before.nextOffset - removed), loadingMore: false, refreshing: false };
+    publish(next);
+    cacheSnapshot(next);
+  }, [cacheSnapshot, cancel, latestRef, publish]);
   const updateWhere = useCallback((predicate: (item: T) => boolean, update: (item: T) => T) => {
     const before = snapshot.current;
-    if (before?.request === latestRef.current.request) publish({ ...before, items: before.items.map(item => predicate(item) ? update(item) : item) });
-  }, [latestRef, publish]);
+    if (before?.request === latestRef.current.request) {
+      const next = { ...before, items: before.items.map(item => predicate(item) ? update(item) : item) };
+      publish(next);
+      cacheSnapshot(next);
+    }
+  }, [cacheSnapshot, latestRef, publish]);
   const prepend = useCallback((items: T[]) => {
     const before = snapshot.current;
     if (!items.length || !before || before.request !== latestRef.current.request) return;
     cancel();
-    publish({ ...before, items: [...items, ...before.items], total: before.total + items.length, nextOffset: before.nextOffset + items.length, loadingMore: false, refreshing: false });
-  }, [cancel, latestRef, publish]);
+    const next = { ...before, items: [...items, ...before.items], total: before.total + items.length, nextOffset: before.nextOffset + items.length, loadingMore: false, refreshing: false };
+    publish(next);
+    cacheSnapshot(next);
+  }, [cacheSnapshot, cancel, latestRef, publish]);
 
-  const ready = state?.request === request;
+  const cached = listSnapshotCache.peek(request) as ListSnapshot<T> | undefined;
+  const visible = state?.request === request ? state : cached ? { ...cached, loadingMore: false, refreshing: false, error: '' } : null;
   return {
-    items: ready ? state.items : [],
-    total: ready ? state.total : 0,
-    nextOffset: ready ? state.nextOffset : 0,
-    hasMore: ready ? state.hasMore : false,
-    loadingMore: ready ? state.loadingMore : false,
-    refreshing: ready ? state.refreshing : false,
-    error: ready ? state.error : '',
-    loading: !ready,
+    items: visible?.items ?? [],
+    total: visible?.total ?? 0,
+    nextOffset: visible?.nextOffset ?? 0,
+    hasMore: visible?.hasMore ?? false,
+    loadingMore: visible?.loadingMore ?? false,
+    refreshing: visible?.refreshing ?? false,
+    error: visible?.error ?? '',
+    loading: !visible,
     loadMore,
     refresh,
     retry,

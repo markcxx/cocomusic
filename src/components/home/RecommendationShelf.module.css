@@ -7,14 +7,21 @@
   overflow-x: auto;
   padding: 3px 2px;
 }
-.card, .radioCard {
+.card {
   min-width: 0;
   display: grid;
   grid-template-rows: subgrid;
   grid-row: span 3;
   align-items: start;
 }
-.radioCard { grid-column: span 2; }
+.radioCard {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  grid-column: span 2;
+  align-items: start;
+}
 .hero, button.caption {
   padding: 0;
   border: 0;
@@ -74,5 +81,41 @@
   white-space: nowrap;
   font-size: var(--fs-md);
   color: var(--text-strong);
+}
+.radioSongInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.radioCaption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--fs-md);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.radioArtist {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.radioCaption > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radioCaption:hover [data-track-title-copy],
+.radioCaption:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 .meta { color: var(--text-secondary); font-size: var(--fs-sm); }

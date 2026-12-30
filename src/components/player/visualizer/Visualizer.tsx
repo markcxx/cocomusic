@@ -11,6 +11,7 @@ import { analyserFor, canEverRoute } from './audio-graph';
 import { useCoverTint } from './cover-tint';
 import { makePainter, type Painter, type Palette } from './renderers';
 import { Spectrum } from './spectrum';
+import { createFrameThrottle } from './frame-throttle';
 import styles from './Visualizer.module.css';
 
 /** Bands per template and density (ring templates mirror them into a full circle). */
@@ -44,19 +45,20 @@ export function useVisualizerAccent() {
   return useMemo(() => accent ? accentPalette(accent, 'dark').strongRgb : undefined, [accent]);
 }
 
-type LoopOptions = { active: boolean; color: VisualizerColor; tint: string; fluentAccent?: string; custom?: string; synthetic?: boolean };
+type LoopOptions = { active: boolean; visible?: boolean; color: VisualizerColor; tint: string; fluentAccent?: string; custom?: string; synthetic?: boolean };
 
 /**
  * Drives one canvas: sizes it for the device pixel ratio, samples the shared
  * analyser each frame (or synthetic motion when `synthetic` / unavailable)
  * and paints the template. Returns a callback ref for the <canvas>.
- * The loop idles once playback stops and the bands settle.
+ * The loop idles once playback stops and the bands settle. Hidden canvases
+ * stop immediately and keep their last spectrum for the next visible frame.
  */
 export function useVisualizerCanvas(template: VisualizerTemplate, options: LoopOptions & { bands: number }) {
   const { audioElement } = usePlayer();
   const fluentAccent = useVisualizerAccent();
   const latest = useLatest({ ...options, fluentAccent });
-  const { bands, active } = options;
+  const { bands, active, visible = true } = options;
   const [element, setElement] = useState<HTMLCanvasElement | null>(null);
   // A fresh painter per template keeps stateful ones (ripple motes) separate per canvas.
   const painter = useMemo(() => makePainter(template), [template]);
@@ -65,10 +67,10 @@ export function useVisualizerCanvas(template: VisualizerTemplate, options: LoopO
   const spectrum = useMemo(() => (bands ? new Spectrum(bands) : null), [bands]);
 
   useEffect(() => {
-    if (!element || !spectrum || !painter) return;
+    if (!visible || !element || !spectrum || !painter) return;
     return runLoop(element, spectrum, painter, latest, audioElement);
     // `active` wakes an idle loop; the other options are read live.
-  }, [element, spectrum, painter, active, latest, audioElement]);
+  }, [element, spectrum, painter, active, visible, latest, audioElement]);
   return setElement;
 }
 
@@ -81,22 +83,27 @@ function runLoop(element: HTMLCanvasElement, spectrum: Spectrum, paint: Painter,
   let width = 0;
   let height = 0;
   let frame = 0;
-  let last = performance.now();
+  let lastPaint: number | undefined;
+  const shouldPaint = createFrameThrottle(60);
 
   const tick = (now: number) => {
+    if (!shouldPaint(now)) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const current = latest.current;
-    const delta = Math.min(0.064, (now - last) / 1000);
-    last = now;
+    const delta = lastPaint === undefined ? 1 / 60 : Math.max(0, (now - lastPaint) / 1000);
+    lastPaint = now;
     const audio = current.synthetic ? null : audioElement();
     const graph = audio ? analyserFor(audio) : null;
     // Real samples whenever the stream can be read; between songs (no source
     // yet) or paused the bands sink back to rest instead of faking motion.
     // Synthetic motion only for previews and plain browsers (no CORS there).
     const values = graph
-      ? spectrum.sample(graph.analyser, graph.bins, current.active && !audio!.paused)
+      ? spectrum.sample(graph.analyser, graph.bins, current.active && !audio!.paused, delta)
       : current.synthetic || !canEverRoute()
-        ? spectrum.synthetic(now / 1000, current.active)
-        : spectrum.sample(null, null, false);
+        ? spectrum.synthetic(now / 1000, current.active, delta)
+        : spectrum.sample(null, null, false, delta);
     ctx.clearRect(0, 0, width, height);
     const palette: Palette = { mode: current.color, base: current.tint, accent: current.fluentAccent ?? accent, hue: (hue + now / 120) % 360, custom: current.custom };
     paint(ctx, width, height, values, palette, { time: now / 1000, delta });
@@ -132,29 +139,32 @@ export function useVisualizer() {
 }
 
 /** One live canvas for `template` (positioned by the caller's class). */
-export function VisualizerCanvas({ template, className }: { template: VisualizerTemplate; className?: string }) {
+export function VisualizerCanvas({ template, className, visible = true }: { template: VisualizerTemplate; className?: string; visible?: boolean }) {
   const { playing, tint, color, custom } = useVisualizer();
-  const ref = useVisualizerCanvas(template, { bands: bandCount(template, 'fine'), active: playing, color, tint, custom });
+  const ref = useVisualizerCanvas(template, { bands: bandCount(template, 'fine'), active: playing, visible, color, tint, custom });
   return <canvas ref={ref} className={className} aria-hidden />;
 }
 
 /** 频谱柱 / 柔光波: full-width strip standing on the lyrics bar's progress line. */
-export function ProgressVisualizer() {
-  const { strip } = useVisualizer();
+export function ProgressVisualizer({ visible = true }: { visible?: boolean }) {
+  const prefs = useSettings();
+  const strip = stripTemplate(prefs.reduceMotion ? 'off' : prefs.lyricsVisualizer, prefs.lyricsVinylEffect);
   if (!strip) return null;
-  return <VisualizerCanvas key={strip} template={strip} className={cn(styles.progress, strip === 'glow' && styles.progressGlow)} />;
+  return <VisualizerCanvas key={strip} template={strip} visible={visible} className={cn(styles.progress, strip === 'glow' && styles.progressGlow)} />;
 }
 
 /** Ring templates: canvas centred on the record, RING_SCALE × its size. */
-export function RingVisualizer() {
-  const { template } = useVisualizer();
+export function RingVisualizer({ visible = true }: { visible?: boolean }) {
+  const prefs = useSettings();
+  const template = prefs.reduceMotion ? 'off' : prefs.lyricsVisualizer;
   if (!isRingTemplate(template)) return null;
-  return <VisualizerCanvas key={template} template={template} className={styles.ring} />;
+  return <VisualizerCanvas key={template} template={template} visible={visible} className={styles.ring} />;
 }
 
 /** 倒影柱: under the artwork. */
-export function MirrorVisualizer() {
-  const { template } = useVisualizer();
+export function MirrorVisualizer({ visible = true }: { visible?: boolean }) {
+  const prefs = useSettings();
+  const template = prefs.reduceMotion ? 'off' : prefs.lyricsVisualizer;
   if (template !== 'mirror') return null;
-  return <VisualizerCanvas template="mirror" className={styles.mirror} />;
+  return <VisualizerCanvas template="mirror" visible={visible} className={styles.mirror} />;
 }

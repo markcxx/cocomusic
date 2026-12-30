@@ -3,6 +3,7 @@
 import { Pause, Play } from 'lucide-react';
 import { Cover } from '@/components/common/Cover';
 import { useNavigation } from '@/components/layout/navigation';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { PlaylistCover } from '@/components/music/PlaylistCard';
 import { usePlayer } from '@/components/player/player-store';
 import { radioPlayback } from './radio-playback';
@@ -48,7 +49,13 @@ export function RecommendationShelf({ source, cards, dailyTracks, playPlaylist }
                 </span>
                 <span className={styles.record}><Cover seed={track.id} src={track.cover ?? card.cover} className={styles.album} /></span>
               </button>
-              <span className={styles.caption} title={caption}>{caption}</span>
+              <span className={styles.radioSongInfo}>
+                <span className={styles.radioCaption} title={track.title}>
+                  <span>{track.title}</span>
+                  <TrackTitleCopy title={track.title} />
+                </span>
+                <span className={styles.radioArtist} title={track.artist}>{track.artist}</span>
+              </span>
               <span className={styles.meta}>{card.title}</span>
             </div>
           );

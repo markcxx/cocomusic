@@ -49,3 +49,27 @@ test('synthetic motion stays in range', () => {
   assert.ok(spectrum.values.every(value => value >= 0 && value <= 1));
   assert.ok(spectrum.moving());
 });
+
+test('rise and settling keep the same time constants at 30, 60 and 120 paint intervals per second', () => {
+  const make = () => {
+    const value = new Spectrum(16);
+    const bins = new Uint8Array(1024);
+    value.sample(analyser(255), bins, true);
+    return value;
+  };
+  const riseAfter = (fps: number) => {
+    const value = new Spectrum(16);
+    const bins = new Uint8Array(1024);
+    for (let frame = 0; frame < fps / 5; frame += 1) value.sample(analyser(255), bins, true, 1 / fps);
+    return value.values[0];
+  };
+  const settleAfter = (fps: number) => {
+    const value = make();
+    for (let frame = 0; frame < fps / 2; frame += 1) value.sample(null, null, false, 1 / fps);
+    return value.values[0];
+  };
+  const rise30 = riseAfter(30), rise60 = riseAfter(60), rise120 = riseAfter(120);
+  const settle30 = settleAfter(30), settle60 = settleAfter(60), settle120 = settleAfter(120);
+  assert.ok(Math.abs(rise30 - rise60) < 1e-6 && Math.abs(rise120 - rise60) < 1e-6);
+  assert.ok(Math.abs(settle30 - settle60) < 1e-6 && Math.abs(settle120 - settle60) < 1e-6);
+});

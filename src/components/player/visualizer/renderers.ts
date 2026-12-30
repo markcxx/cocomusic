@@ -179,7 +179,7 @@ function ripple(): Painter {
   return (ctx, width, height, bands, palette, frame) => {
     const r = ring(width, height);
     const values = loop(bands);
-    const dt = Math.min(0.05, frame.delta);
+    const dt = Math.max(0, frame.delta);
     const energy = values.reduce((sum, value) => sum + value, 0) / values.length;
     const membrane = (scale: number, phase: number) => values.map((value, index) => {
       const angle = (index / values.length) * Math.PI * 2 - Math.PI / 2 + Math.sin(frame.time * 0.35 + phase) * 0.2;
@@ -200,7 +200,9 @@ function ripple(): Painter {
     ctx.stroke();
 
     // Motes: occasional, more when it is loud; they leave from the membrane.
-    if (dots.length < 26 && Math.random() < (0.02 + energy * 0.22) * dt * 60) {
+    const spawnRate = 0.02 + energy * 0.22;
+    // Preserve the old 60 FPS chance exactly, then scale it to elapsed time.
+    if (dots.length < 26 && Math.random() < 1 - (1 - spawnRate) ** (dt * 60)) {
       const index = Math.floor(Math.random() * values.length);
       dots.push({ angle: (index / values.length) * Math.PI * 2 - Math.PI / 2, radius: r.inner + values[index] * r.reach * 0.42, speed: r.reach * (0.12 + Math.random() * 0.18), size: 1.5 + Math.random() * 2.6, life: 1 });
     }

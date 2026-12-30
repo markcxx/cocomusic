@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronUp } from 'lucide-react';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { isEmptyTrack } from '@/lib/mock-data';
 import { useSettings } from '@/lib/settings';
 import { TrackByline } from './TrackByline';
@@ -52,13 +53,14 @@ export function TrackInfo() {
   }
 
   return (
-    <motion.button
-      type="button"
+    <motion.div
+      role="group"
+      aria-label={`当前歌曲：${track.title} - ${track.artist}`}
       className={styles.trackButton}
-      onClick={openLyrics}
-      aria-label={`打开歌词：${track.title} - ${track.artist}`}
-      data-tooltip="打开歌词"
-      whileTap={{ scale: 0.985 }}
+      onClick={event => {
+        if ((event.target as HTMLElement).closest('button') || window.getSelection()?.toString()) return;
+        openLyrics();
+      }}
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
@@ -66,19 +68,43 @@ export function TrackInfo() {
           className={styles.trackInfo}
           {...(fluent ? FLUENT_SWAP : SWAP)}
         >
-          <span className={styles.thumb} data-player-thumb data-thumb-radius={radius}>
+          <button type="button" className={styles.thumb} data-player-thumb data-thumb-radius={radius} onClick={openLyrics} aria-label="打开歌词" data-tooltip="打开歌词">
             <Cover seed={track.coverSeed} src={track.cover} size={size} radius={radius} />
             {/* CSS-driven so the parent's track-change animation cannot leave it visible. */}
             <span className={styles.thumbHint} aria-hidden>
               <ChevronUp size={22} strokeWidth={1.6} className={styles.thumbHintIcon} />
             </span>
-          </span>
+          </button>
           <span className={styles.meta}>
-            <strong>{track.title}</strong>
-            <TrackByline artist={track.artist} album={track.album} platform={alternatePlatform} />
+            <span className={styles.titleRow}>
+              <button
+                type="button"
+                className={styles.titleAction}
+                data-player-title-action
+                onClick={event => {
+                  if (event.detail > 0 && window.getSelection()?.toString()) return;
+                  openLyrics();
+                }}
+                aria-label="打开歌曲歌词"
+              >
+                <strong>{track.title}</strong>
+              </button>
+              <TrackTitleCopy title={track.title} />
+            </span>
+            <button
+              type="button"
+              className={styles.bylineAction}
+              onClick={event => {
+                if (event.detail > 0 && window.getSelection()?.toString()) return;
+                openLyrics();
+              }}
+              aria-label="打开当前歌曲歌词"
+            >
+              <TrackByline artist={track.artist} album={track.album} platform={alternatePlatform} />
+            </button>
           </span>
         </motion.span>
       </AnimatePresence>
-    </motion.button>
+    </motion.div>
   );
 }
