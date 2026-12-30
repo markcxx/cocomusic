@@ -144,10 +144,17 @@ export function planTaskbarPlacement(
       const target = targetTop(best.readback.physical)!;
       const exactY = dipY(target, mapping);
       const ys = [...new Set([Math.floor(exactY + 1e-7), Math.ceil(exactY - 1e-7)])].filter(y => y !== candidate.y).slice(0, 2);
+      // Each measurement moves the real window, even when the readback is rejected.
+      let lastY = candidate.y;
       for (const y of ys) {
+        lastY = y;
         const alternative = attempt({ ...candidate, y: noNegativeZero(y) });
         if (!alternative || !fitsTaskbarSlot(alternative.readback.physical, slot)) continue;
         if (alternative.error < best.error) best = alternative;
+      }
+      if (lastY !== best.requested.y && best.error <= VERTICAL_TOLERANCE) {
+        best = attempt(best.requested);
+        if (!best || !fitsTaskbarSlot(best.readback.physical, slot)) continue;
       }
     }
     if (best.error > VERTICAL_TOLERANCE) continue;

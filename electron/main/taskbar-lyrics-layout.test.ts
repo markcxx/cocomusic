@@ -145,6 +145,21 @@ test('planner overflows toward the screen edge when Windows forces a taller wind
   assert.equal(planTaskbarPlacement(slot, mapping, 340, measure, null), null);
 });
 
+test('the final window matches the best measured candidate on a top taskbar', () => {
+  const mapping = { scale: 1.5, dipOriginX: 0, dipOriginY: 0, physicalOriginX: 0, physicalOriginY: 0 };
+  const slot = { x: 12, y: 0, width: 510, height: 60 };
+  const moves: number[] = [];
+  const placement = planTaskbarPlacement(slot, mapping, 340, bounds => {
+    moves.push(bounds.y);
+    return {
+      dip: { ...bounds, height: 43 },
+      physical: { x: 12, y: Math.round(bounds.y * mapping.scale), width: 510, height: 64 },
+    };
+  }, 'top');
+  assert.equal(placement?.applied.y, -3);
+  assert.equal(moves.at(-1), placement?.requested.y);
+});
+
 test('planner hides when the slot is narrower than the minimum lyric width', () => {
   const mapping: TaskbarDisplayMapping = { scale: 1, dipOriginX: 0, dipOriginY: 0, physicalOriginX: 0, physicalOriginY: 0 };
   assert.equal(planTaskbarPlacement({ x: 0, y: 1032, width: 166, height: 40 }, mapping, 340, measure150, 'bottom'), null);
@@ -181,13 +196,24 @@ $elements = $neighbour + @(
   (Button 1711 209 '' SystemTray.NormalButton)
 )
 $native = @{Start=@{Left=0; Right=0; Top=0; Bottom=0}}
+$pane = @((Button 0 44 StartButton ''), (Button 100 1600 TaskList MSTaskListWClass))
+$tray = @{TrayButton=@{Left=44; Right=100; Top=1032; Bottom=1080}}
+function Get-TaskbarButtons($handle) {
+  if ($handle -eq [IntPtr]1) { return @{Left=100; Right=185; Top=1032; Bottom=1080} }
+  if ($handle -eq [IntPtr]2) {
+    return @(@{Left=100; Right=185; Top=1032; Bottom=1080}, @{Left=1920; Right=2000; Top=1032; Bottom=1080})
+  }
+}
 @{
+  complete = Measure-TaskbarLayout $bounds $pane $tray ([IntPtr]1)
+  partial = Measure-TaskbarLayout $bounds $pane $tray ([IntPtr]2)
+  missingButtons = Measure-TaskbarLayout $bounds $pane $tray
   primary = Measure-TaskbarLayout $bounds $elements $native
   missing = Measure-TaskbarLayout $bounds $neighbour $native
   secondary = Measure-TaskbarLayout @{x=-1920; y=1032; width=1920; height=48} $neighbour @{}
 } | ConvertTo-Json -Depth 6 -Compress
 `;
-  const { primary, missing, secondary } = JSON.parse(execFileSync('powershell.exe', [
+  const { primary, missing, secondary, complete, partial, missingButtons } = JSON.parse(execFileSync('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script,
   ], { encoding: 'utf8', windowsHide: true }));
   const measured = parseTaskbarProbe({ ...probe, centered: false, ...primary });
@@ -196,6 +222,10 @@ $native = @{Start=@{Left=0; Right=0; Top=0; Bottom=0}}
   assert.deepEqual(resolveTaskbarSlot(measured, 400, 'auto'), { x: 532, y: 1032, width: 400, height: 48 });
   assert.equal(resolveTaskbarSlot(measured, 400, 'right')?.x, 1303);
   assert.equal(missing, null);
+  assert.deepEqual(complete.content, { start: 0, end: 185 });
+  assert.equal(complete.occupied.length, 3);
+  assert.deepEqual(partial.content, { start: 0, end: 1700 });
+  assert.deepEqual(missingButtons.content, partial.content);
   assert.deepEqual(secondary.content, { start: -1920, end: -1396 });
 });
 
