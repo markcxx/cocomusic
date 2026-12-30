@@ -7,6 +7,7 @@ import { useDesktopLyrics } from '@/components/desktop-lyrics/use-desktop-lyrics
 import { downloads } from '@/components/downloads/download-store';
 import { useNavigation } from '@/components/layout/navigation';
 import { IconButton, Menu, Slider, toast, type MenuItem } from '@/components/ui';
+import { copyTrackText } from '@/lib/copy-track-text';
 import { shareUrl } from '@/lib/share-links';
 import type { CatalogTrack } from '@/server/music/types';
 import { ChorusModeButton, CommentButton, PlayModeButton, PlayPauseButton, SkipButton, VolumeControl } from './controls';
@@ -53,13 +54,11 @@ function MoreButton() {
   const song = useCatalogTrack();
   const anchor = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
-  const copy = async (text: string, done: string) => {
-    try { await navigator.clipboard.writeText(text); toast.success(done); } catch { toast.error('复制失败'); }
-  };
   const items: MenuItem[] = [
     { label: '下载', icon: <Download size={15} strokeWidth={1.5} />, disabled: !song, onSelect: () => { if (song) void downloads.add([song]); } },
-    { label: '复制分享链接', icon: <Link2 size={15} strokeWidth={1.5} />, disabled: !song, onSelect: () => { if (song) void copy(shareUrl(song.source, 'song', song.id), '链接已复制'); } },
-    { label: '复制歌曲信息', icon: <Copy size={15} strokeWidth={1.5} />, onSelect: () => void copy(`${player.track.title} - ${player.track.artist}`, '已复制') },
+    { label: '复制分享链接', icon: <Link2 size={15} strokeWidth={1.5} />, disabled: !song, onSelect: () => { if (song) void copyTrackText(shareUrl(song.source, 'song', song.id), toast, '链接已复制'); } },
+    { label: '复制歌名', icon: <Copy size={15} strokeWidth={1.5} />, onSelect: () => void copyTrackText(player.track.title, toast, '歌名已复制') },
+    { label: '复制歌曲信息', icon: <Copy size={15} strokeWidth={1.5} />, onSelect: () => void copyTrackText(`${player.track.title} - ${player.track.artist}`, toast) },
     { type: 'divider' },
     { label: '歌词页设置', icon: <Settings2 size={15} strokeWidth={1.5} />, onSelect: () => { player.closeLyrics(); navigate({ name: 'settings' }); } },
   ];

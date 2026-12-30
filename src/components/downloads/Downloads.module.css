@@ -85,6 +85,14 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .names strong,
@@ -95,9 +103,21 @@
 }
 
 .names strong {
+  min-width: 0;
+  flex: 0 1 auto;
   font-size: var(--fs-lg);
   font-weight: 500;
   color: var(--text-strong);
+}
+
+.titleLine:hover [data-track-title-copy],
+.titleLine:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.artist {
+  min-width: 0;
 }
 
 .names span {

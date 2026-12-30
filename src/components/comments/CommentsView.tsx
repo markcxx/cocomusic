@@ -11,6 +11,7 @@ import { usePlayer } from '@/components/player/player-store';
 import { Page, StickyBar } from '@/components/scroll';
 import { Button } from '@/components/ui';
 import type { CatalogSource, CommentTarget } from '@/lib/catalog-client';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { CommentList, commentSortKey, commentSorts, type CommentSortLabel } from './CommentList';
 import styles from './CommentsView.module.css';
 
@@ -30,7 +31,11 @@ export function CommentsView({ id, kind = 'song', source, title, artist, cover }
         <Cover seed={`${source ?? 'netease'}:${kind === 'song' ? '' : `${kind}:`}${id}`} src={cover} size={96} radius={12} className={styles.cover} />
         <div className={styles.heroMeta}>
           <span className={styles.eyebrow}>{eyebrows[kind]}</span>
-          <h1>{title ?? <SkeletonBlock className={styles.titleSkeleton} />}</h1>
+          <h1>
+            {title
+              ? <><span className={styles.titleText}>{title}</span>{kind === 'song' && <TrackTitleCopy title={title} />}</>
+              : <SkeletonBlock className={styles.titleSkeleton} />}
+          </h1>
           {artist && <p className={styles.artist}>{artist}</p>}
           <p className={styles.total}>{total === undefined ? '正在加载评论' : `共 ${total.toLocaleString('zh-CN')} 条评论`}</p>
         </div>

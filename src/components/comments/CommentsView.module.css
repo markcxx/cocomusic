@@ -24,6 +24,9 @@
 }
 
 .heroMeta h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1_5);
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-title-sm);
@@ -32,6 +35,23 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--text-strong);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.heroMeta h1:hover [data-track-title-copy],
+.heroMeta h1:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .titleSkeleton {
@@ -44,6 +64,11 @@
   margin: 0;
   font-size: var(--fs-md);
   color: var(--text-secondary);
+}
+
+.artist {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .total {
@@ -109,6 +134,8 @@
 
 .nickname {
   color: var(--accent-strong);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .vip {

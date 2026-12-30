@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, MapPin, MessageCircle, ThumbsUp, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccount } from '@/components/account/account-store';
 import { ErrorState, SkeletonBlock } from '@/components/common/AsyncState';
 import { Cover } from '@/components/common/Cover';
@@ -42,14 +42,14 @@ function useCommentAccess(thread: CommentThread) {
   const source = thread.source ?? 'netease';
   const features = COMMENT_FEATURES[source];
   const platform = useSettings().catalogSource;
-  const { profile, openLogin } = useAccount();
+  const { profile, openLogin, sessionRevision } = useAccount();
   const native = source === platform;
   const ensure = () => {
     if (!native) { toast.info(`这是${SOURCE_NAMES[source]}的评论，切换到该平台并登录后可以互动`); return false; }
     if (!profile) { openLogin(); return false; }
     return true;
   };
-  return { source, features, native, signedIn: native && Boolean(profile), ensure };
+  return { source, features, native, signedIn: native && Boolean(profile), sessionRevision, ensure };
 }
 
 type Access = ReturnType<typeof useCommentAccess>;
@@ -256,7 +256,7 @@ function useCursorPager(load: (cursor: string | undefined, signal: AbortSignal) 
 function Replies({ thread, parent, access, onCountChange }: { thread: CommentThread; parent: SongComment; access: Access; onCountChange: (delta: number) => void }) {
   const load = useCallback((cursor: string | undefined, signal: AbortSignal) => commentsApi.replies(thread, parent, cursor, signal), [thread, parent]);
   const pager = useCursorPager(load);
-  const list = useInfiniteList<SongComment>(`replies:${thread.source ?? ''}:${thread.kind}:${thread.id}:${parent.id}`, pager.loadPage);
+  const list = useInfiniteList<SongComment>(`replies:${access.source}:${thread.kind}:${thread.id}:${parent.id}:${access.sessionRevision}`, pager.loadPage);
   const added = (reply: SongComment | null) => {
     onCountChange(1);
     if (reply) { pager.remember(reply.id); list.prepend([reply]); } else list.retry();
@@ -290,11 +290,14 @@ function Replies({ thread, parent, access, onCountChange }: { thread: CommentThr
 }
 
 /** Infinite comment list with a composer on top; needs an enclosing ScrollArea (main sheet or lyrics page). */
-export function CommentList({ thread, sort, onTotal }: { thread: CommentThread; sort: CommentSort; onTotal: (total: number) => void }) {
+export function CommentList({ thread: requestedThread, sort, onTotal }: { thread: CommentThread; sort: CommentSort; onTotal: (total: number) => void }) {
+  const thread = useMemo<CommentThread>(() => ({
+    id: requestedThread.id, kind: requestedThread.kind, source: requestedThread.source ?? 'netease',
+  }), [requestedThread.id, requestedThread.kind, requestedThread.source]);
   const access = useCommentAccess(thread);
   const load = useCallback((cursor: string | undefined, signal: AbortSignal) => commentsApi.list(thread, sort, cursor, signal), [thread, sort]);
   const pager = useCursorPager(load);
-  const list = useInfiniteList<SongComment>(`comments:${thread.source ?? ''}:${thread.kind}:${thread.id}:${sort}`, pager.loadPage);
+  const list = useInfiniteList<SongComment>(`comments:${access.source}:${thread.kind}:${thread.id}:${sort}:${access.sessionRevision}`, pager.loadPage);
   const sentinel = useReachEnd(list.loadMore, [list.items.length, list.hasMore]);
   const { loading, total } = list;
   useEffect(() => { if (!loading) onTotal(total); }, [loading, total, onTotal]);

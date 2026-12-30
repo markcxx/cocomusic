@@ -119,6 +119,14 @@
   transition: background-color 140ms ease;
 }
 
+.songRow { cursor: pointer; }
+.songSuggestionText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.songSuggestionTitle { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+.songSuggestionTitle > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.songSuggestionTitle:hover [data-track-title-copy],
+.songSuggestionTitle:focus-within [data-track-title-copy] { opacity: 1; pointer-events: auto; color: var(--accent-strong); }
+.songSuggestionText small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-secondary); user-select: text; -webkit-user-select: text; }
+
 .active {
   background: rgba(var(--accent-rgb), 0.16);
 }

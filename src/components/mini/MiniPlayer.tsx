@@ -5,6 +5,7 @@ import { Loader2, Maximize2, PanelRightClose, Pause, PinOff, Play, SkipBack, Ski
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { LikeButton } from '@/components/account/LikeButton';
 import { Cover } from '@/components/common/Cover';
+import { TrackTitleCopy } from '@/components/music/TrackTitleCopy';
 import { PlayModeButton } from '@/components/player/controls';
 import { usePlaybackPosition, usePlayer } from '@/components/player/player-store';
 import { useTrackLyrics } from '@/components/player/use-track-lyrics';
@@ -172,7 +173,7 @@ export function MiniPlayer() {
 
   // Web-only pointer drag for `?mini` preview mode.
   const onWebPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isWeb || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+    if (!isWeb || event.button !== 0 || (event.target as HTMLElement).closest('button, [data-mini-track-text]')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const rect = event.currentTarget.getBoundingClientRect();
     webDrag.current = { startX: event.clientX, startY: event.clientY, origX: rect.left, origY: rect.top };
@@ -251,7 +252,10 @@ export function MiniPlayer() {
       </button>
 
       <div className={styles.meta}>
-        <strong data-tooltip={empty ? undefined : `${track.title} - ${track.artist}`} data-tooltip-overflow>{empty ? '未在播放' : track.title}</strong>
+        <strong data-mini-track-text>
+          <span className={styles.titleText} data-tooltip={empty ? undefined : track.title} data-tooltip-overflow>{empty ? '未在播放' : track.title}</span>
+          {!empty && <TrackTitleCopy title={track.title} />}
+        </strong>
         <LyricTicker />
       </div>
 

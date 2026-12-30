@@ -110,13 +110,14 @@
 }
 
 .names strong,
-.names span {
+.names > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .names strong {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-1_5);
@@ -125,13 +126,36 @@
   color: var(--text-strong);
 }
 
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  width: fit-content;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.names strong:hover [data-track-title-copy],
+.names strong:focus-within [data-track-title-copy] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.names strong:focus-within [data-track-title-copy] {
+  color: var(--accent-strong);
+}
+
 .current .names strong {
   color: var(--accent-strong);
 }
 
-.names span {
+.names > span {
   font-size: var(--fs-sm);
   color: var(--text-secondary);
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .artistLink {
@@ -140,6 +164,8 @@
   background: transparent;
   font: inherit;
   color: inherit;
+  -webkit-user-select: text;
+  user-select: text;
   transition: color 160ms ease;
 }
 

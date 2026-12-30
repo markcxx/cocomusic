@@ -19,13 +19,29 @@ export function useTrackLocator({ scope, track, list, blocked = false, onFound }
   const latest = useLatest({ scope, track, list, blocked, onFound });
   const pending = useRef<object | null>(null);
   const sequence = useRef(0);
+  const resetToken = useRef<object | null>(null);
   const [search, setSearch] = useState<{ scope: string; trackId: string } | null>(null);
+  const [requestActive, setRequestActive] = useState(false);
   const [found, setFound] = useState<{ scope: string; trackId: string; request: number }>();
 
-  useEffect(() => () => {
+  useEffect(() => {
+    // Invalidate async work when its view identity changes. Defer the state
+    // reset until after the effect so React does not cascade a render from the
+    // effect body, and let a new locate request supersede that reset.
+    const token = {};
+    resetToken.current = token;
     pending.current = null;
-    setSearch(null);
-    setFound(undefined);
+    queueMicrotask(() => {
+      if (resetToken.current === token && !pending.current) {
+        setRequestActive(false);
+        setSearch(null);
+        setFound(undefined);
+      }
+    });
+    return () => {
+      if (resetToken.current === token) resetToken.current = null;
+      pending.current = null;
+    };
   }, [scope, track.id, blocked]);
 
   const locate = useCallback(async () => {
@@ -33,6 +49,8 @@ export function useTrackLocator({ scope, track, list, blocked = false, onFound }
     if (initial.blocked || pending.current || (!initial.track.songId && !initial.track.localId)) return;
     const token = {};
     pending.current = token;
+    setRequestActive(true);
+    resetToken.current = token;
     setSearch({ scope: initial.scope, trackId: initial.track.id });
     const current = () => pending.current === token && !latest.current.blocked
       && latest.current.scope === initial.scope && latest.current.track.id === initial.track.id;
@@ -60,12 +78,14 @@ export function useTrackLocator({ scope, track, list, blocked = false, onFound }
     } catch (error) {
       if (current()) toast.error(error instanceof Error ? error.message : '定位失败，请重试');
     } finally {
-      if (pending.current === token) { pending.current = null; setSearch(null); }
+      if (pending.current === token) { pending.current = null; setRequestActive(false); setSearch(null); }
     }
   }, [latest]);
   const clearReveal = useCallback(() => {
     // Leave the shared page read running, but discard this view's locate.
     pending.current = null;
+    setRequestActive(false);
+    resetToken.current = null;
     setSearch(null);
     setFound(undefined);
   }, []);
@@ -73,7 +93,7 @@ export function useTrackLocator({ scope, track, list, blocked = false, onFound }
   return {
     locate,
     clearReveal,
-    locating: Boolean(!blocked && search?.scope === scope && search.trackId === track.id),
-    reveal: found?.scope === scope && found.trackId === track.id ? found : undefined,
+    locating: Boolean(requestActive && !blocked && search?.scope === scope && search.trackId === track.id),
+    reveal: !blocked && found?.scope === scope && found.trackId === track.id ? found : undefined,
   };
 }

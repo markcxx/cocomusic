@@ -42,7 +42,7 @@ export function RecentView() {
     list: { items: tracks, nextOffset: tracks.length, hasMore: false, loadMore: async () => null },
     blocked: !player.playing || !loaded,
     onFound: () => {
-      if (needle) { setFilter(''); toast.info('已清除筛选，显示当前播放歌曲'); }
+      if (needle) setFilter('');
     },
   });
 

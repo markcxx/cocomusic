@@ -18,6 +18,7 @@ import { toCatalogTrack } from '@/lib/to-track';
 import { SOURCE_TAGS } from '@/server/music/ids';
 import type { Track } from '@/types/music';
 import { Equalizer } from './Equalizer';
+import { TrackTitleCopy } from './TrackTitleCopy';
 import { useSongWindow, type SongReveal } from './use-song-window';
 import styles from './SongTable.module.css';
 
@@ -122,7 +123,10 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
               className={cn(styles.row, styles.song, index % 2 === 1 && styles.even, enter && styles.enter, current && styles.current, checked && styles.checked)}
               style={enter ? { animationDelay: `${(index - animateFrom) * 35}ms` } : undefined}
               onClick={event => onRowClick(event, track.id)}
-              onDoubleClick={() => { if (selecting) return; if (onPlayTrack) onPlayTrack(track, 'list'); else player.playFromList(track, tracks); }}
+              onDoubleClick={() => {
+                if (selecting || window.getSelection()?.toString()) return;
+                if (onPlayTrack) onPlayTrack(track, 'list'); else player.playFromList(track, tracks);
+              }}
               onContextMenu={event => {
                 if (selecting) return;
                 event.preventDefault();
@@ -145,7 +149,8 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
                 {showCover && <Cover seed={track.coverSeed} src={track.cover} size={40} radius={6} />}
                 <span className={styles.names}>
                   <strong data-tooltip={track.title} data-tooltip-overflow>
-                    {track.title}
+                    <span className={styles.titleText}>{track.title}</span>
+                    <TrackTitleCopy title={track.title} />
                     {track.vip && showVip && <em className={styles.vip}>VIP</em>}
                     {showSource && <em className={styles.tag}>{track.localId || !track.source ? '本地' : SOURCE_TAGS[track.source]}</em>}
                   </strong>
@@ -155,7 +160,10 @@ export function SongTable({ tracks, startIndex = 0, showAlbum = true, showCover 
                         <span key={`${artist.id}:${i}`}>
                           {i > 0 && ' / '}
                           {artist.id && artist.id !== '0'
-                            ? <button type="button" className={styles.artistLink} onClick={() => navigate({ name: 'artist', id: artist.id, source: track.source, title: artist.name })}>{artist.name}</button>
+                            ? <button type="button" className={styles.artistLink} onClick={() => {
+                              if (window.getSelection()?.toString()) return;
+                              navigate({ name: 'artist', id: artist.id, source: track.source, title: artist.name });
+                            }}>{artist.name}</button>
                             : artist.name}
                         </span>
                       ))
