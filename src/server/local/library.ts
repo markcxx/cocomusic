@@ -59,7 +59,7 @@ function fromFileName(file: string) {
 async function readTags(file: string) {
   try {
     const { parseFile } = await import('music-metadata');
-    const meta = await parseFile(file, { duration: true, skipCovers: false });
+    const meta = await parseFile(file, { duration: true, estimateDuration: true, skipCovers: false });
     const { common, format } = meta;
     // FFmpeg's WebM muxer stores ALBUM as a track tag, not an album-level TITLE.
     const album = common.album ?? meta.native.matroska?.find(tag => tag.id === 'track:ALBUM')?.value;
@@ -213,9 +213,9 @@ export async function coverOf(id: string) {
   const track = getTrack(id);
   if (!track?.hasCover) return null;
   try {
-    const { parseFile, selectCover } = await import('music-metadata');
+    const { parseFile, getCover } = await import('music-metadata');
     const meta = await parseFile(track.path, { skipCovers: false, duration: false });
-    const picture = selectCover(meta.common.picture);
+    const picture = getCover(meta);
     return picture ? { data: picture.data, type: picture.format || 'image/jpeg' } : null;
   } catch {
     return null;
