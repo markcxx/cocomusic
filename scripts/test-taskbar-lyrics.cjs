@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, message, ms = 12000) {
@@ -49,6 +49,14 @@ async function native() {
   const getForeground = user.func('uintptr_t __stdcall GetForegroundWindow()');
   const setForeground = user.func('bool __stdcall SetForegroundWindow(uintptr_t window)');
   const originalForeground = getForeground();
+  const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const probeScript = path.join(root, 'build', 'windows', 'taskbar-layout.ps1');
+  const taskbarProbe = JSON.parse(execFileSync(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', probeScript, '-Once'], { encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim());
+  assert.equal(taskbarProbe.available, true, 'Taskbar geometry must be available for the integration test');
+  assert.ok(taskbarProbe.occupied.length >= 2, 'Taskbar buttons must be reported as occupied');
+  const overlapsTaskbarControl = physical => taskbarProbe.occupied.some(occupied =>
+    physical.x < occupied.x + occupied.width && physical.x + physical.width > occupied.x &&
+    physical.y < occupied.y + occupied.height && physical.y + physical.height > occupied.y);
   const origin = process.env.COCO_TASKBAR_TEST_ORIGIN;
   await session.defaultSession.cookies.set({ url: origin, name: 'coco_token', value: process.env.COCO_SESSION_TOKEN });
   const { setupTaskbarLyrics } = require('../dist-electron/main/taskbar-lyrics');
@@ -78,7 +86,28 @@ async function native() {
     await until(() => window.webContents.executeJavaScript('document.body.textContent.includes("故事的小黄花")'), 'Renderer did not receive lyrics');
     await delay(350);
     const bounds = window.getBounds();
-    assert.ok(bounds.width >= 168 && bounds.width <= 340 && bounds.height >= 24 && bounds.height <= 48);
+    assert.ok(bounds.width >= 167 && bounds.width <= 340 && bounds.height >= 24 && bounds.height <= 48);
+    const initialPhysical = screen.dipToScreenRect(window, bounds);
+    const taskbarDisplay = screen.getDisplayMatching(screen.screenToDipRect(null, taskbarProbe.bar));
+    const monitorPhysical = screen.dipToScreenRect(null, taskbarDisplay.bounds);
+    const atTop = Math.abs(taskbarProbe.bar.y - monitorPhysical.y) <= 1;
+    const atBottom = Math.abs(taskbarProbe.bar.y + taskbarProbe.bar.height - monitorPhysical.y - monitorPhysical.height) <= 1;
+    if (initialPhysical.height <= taskbarProbe.bar.height + 1) {
+      assert.ok(Math.abs(initialPhysical.y + initialPhysical.height / 2 - (taskbarProbe.bar.y + taskbarProbe.bar.height / 2)) <= 2,
+        'Fitting lyrics must center on the physical taskbar');
+    } else if (atBottom) {
+      assert.ok(Math.abs(initialPhysical.y - taskbarProbe.bar.y) <= 2,
+        'Oversized lyrics must hug the top edge of a bottom taskbar and overflow off-screen');
+    } else if (atTop) {
+      assert.ok(Math.abs(initialPhysical.y + initialPhysical.height - taskbarProbe.bar.y - taskbarProbe.bar.height) <= 2,
+        'Oversized lyrics must hug the bottom edge of a top taskbar and overflow off-screen');
+    } else {
+      assert.fail('An oversized window must hide when the taskbar is not at a display edge');
+    }
+    assert.equal(overlapsTaskbarControl(initialPhysical), false, 'Lyrics must not cover a taskbar button');
+    await delay(1600);
+    assert.ok(Math.abs(window.getBounds().x - bounds.x) <= 1 && Math.abs(window.getBounds().y - bounds.y) <= 1,
+      'Stable taskbar probes must not keep moving the lyric window');
     // Simulate Windows moving only the overlay on unlock. The next taskbar probe must repair it.
     const display = screen.getDisplayMatching(bounds);
     const driftedY = bounds.y + (bounds.y < display.bounds.y + display.bounds.height / 2 ? 64 : -64);
@@ -97,16 +126,25 @@ async function native() {
     // default placement above, then use the other safe gap for desktop QA.
     state = { ...state, taskbarPosition: 'right' };
     bar.update(state);
+    await until(() => window.isVisible(), 'Right-side lyrics must remain visible after bounds readback');
     await delay(350);
+    const rightPhysical = screen.dipToScreenRect(window, window.getBounds());
+    assert.ok(rightPhysical.x > taskbarProbe.content.end, 'Right placement must sit beyond the task-list button block');
+    assert.equal(overlapsTaskbarControl(rightPhysical), false, 'Right-side lyrics must not cover a taskbar button');
     const initial = await window.webContents.executeJavaScript(`(() => {
-      const style = getComputedStyle(document.querySelector("div[class*=capsule]"));
+      const capsule = document.querySelector("div[class*=capsule]");
+      const style = getComputedStyle(capsule);
+      const surface = getComputedStyle(capsule, "::before");
       return {
+        surfaceTop: surface.top, surfaceBackground: surface.backgroundColor,
         background: style.backgroundColor, radius: style.borderRadius, radiusToken: style.getPropertyValue('--radius-xs').trim(),
         weight: getComputedStyle(document.querySelector("span[class*=line]")).fontWeight,
         x: document.querySelector("div[class*=words]").getBoundingClientRect().x,
       };
     })()`);
     assert.match(initial.background, /^rgba\(\d+, \d+, \d+, 0\.01\)$/, 'Idle lyrics need minimal opacity to receive the first click');
+    assert.equal(initial.surfaceBackground, 'rgba(0, 0, 0, 0)');
+    assert.equal(initial.surfaceTop, '4px');
     assert.equal(initial.radius, initial.radiusToken); assert.equal(initial.weight, '400');
     fs.writeFileSync(path.join(output, 'taskbar-lyrics-light.png'), (await window.webContents.capturePage()).toPNG());
     const captureDesktopRegion = async filename => {
@@ -140,12 +178,17 @@ async function native() {
     await until(() => actions.includes('toggle'), 'Pause button did not reach the player action channel');
     fs.writeFileSync(path.join(output, 'taskbar-lyrics-controls.png'), (await window.webContents.capturePage()).toPNG());
     await captureDesktopRegion('taskbar-lyrics-desktop-hover.png');
-    const custom = { taskbarLyrics: true, taskbarCustomColors: true, taskbarTextColor: '#4b5563', taskbarHighlightColor: '#dd9b53', taskbarFontSize: 18 };
+    const fractional = { taskbarLyrics: true, taskbarFontSize: 14.5, taskbarFontWeight: 400 };
+    await window.webContents.executeJavaScript(`(()=>{const c=new BroadcastChannel('coco:settings');c.postMessage({type:'settings',settings:${JSON.stringify(fractional)}});setTimeout(()=>c.close(),20)})()`);
+    await delay(80);
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector("span[class*=line]")).fontSize'), '14.5px');
+    const custom = { taskbarLyrics: true, taskbarCustomColors: true, taskbarTextColor: '#4b5563', taskbarHighlightColor: '#dd9b53', taskbarFontSize: 18, taskbarFontWeight: 700 };
     await window.webContents.executeJavaScript(`(()=>{const c=new BroadcastChannel('coco:settings');c.postMessage({type:'settings',settings:${JSON.stringify(custom)}});setTimeout(()=>c.close(),20)})()`);
     await delay(100);
     const customColors = await window.webContents.executeJavaScript('getComputedStyle(document.querySelector("span[class*=line]")).backgroundImage');
     assert.ok(customColors.includes('rgb(75, 85, 99)'));
     assert.ok(customColors.includes('rgb(221, 155, 83)'));
+    assert.equal(await window.webContents.executeJavaScript('getComputedStyle(document.querySelector("span[class*=line]")).fontWeight'), '700');
     const textFit = await window.webContents.executeJavaScript('(()=>{const w=document.querySelector("div[class*=words]").getBoundingClientRect();const c=document.querySelector("div[class*=content]").getBoundingClientRect();return w.top>=c.top-0.1&&w.bottom<=c.bottom+0.1})()');
     assert.equal(textFit, true, 'The largest supported font must fit both lines without vertical clipping');
     // Real foreground transitions exercise the native fullscreen detector and

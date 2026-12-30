@@ -104,6 +104,8 @@ interface CocoTrayState extends CocoSystemPlayerState {
   hover?: boolean;
   /** Windows taskbar appearance, independent of the main window's theme. */
   taskbarDark?: boolean;
+  /** DIP shift that centers text/cover on the visible taskbar strip when the native window is taller. */
+  taskbarContentOffsetY?: number;
 }
 
 interface CocoSystemPlayerState {

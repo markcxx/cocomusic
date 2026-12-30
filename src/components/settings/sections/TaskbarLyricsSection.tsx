@@ -1,6 +1,6 @@
 'use client';
 
-import { Baseline, Highlighter, Languages, Mic2, MoveHorizontal, Palette, PanelBottom, Type } from 'lucide-react';
+import { Baseline, Bold, Highlighter, Languages, Mic2, MoveHorizontal, Palette, PanelBottom, Type } from 'lucide-react';
 import { settings, useSettings } from '@/lib/settings';
 import { ThemeColorControl } from '../ColorPicker';
 import { DependentSettings, ChoiceExpander, Range, Row, Section, Switch } from '../controls';
@@ -10,7 +10,7 @@ import { keysOf, setter } from '../shared';
 export function TaskbarLyricsSection() {
   const s = useSettings();
   return (
-    <Section id="taskbar-lyrics" icon={<Mic2 size={17} strokeWidth={1.6} />} title="任务栏歌词" description="透明歌词融入任务栏，悬停时展开播放控制" onReset={() => settings.reset(keysOf('taskbarLyrics', 'taskbarWidth', 'taskbarPosition', 'taskbarFontSize', 'taskbarTranslation', 'taskbarCustomColors', 'taskbarTextColor', 'taskbarHighlightColor'))}>
+    <Section id="taskbar-lyrics" icon={<Mic2 size={17} strokeWidth={1.6} />} title="任务栏歌词" description="透明歌词融入任务栏，悬停时展开播放控制" onReset={() => settings.reset(keysOf('taskbarLyrics', 'taskbarWidth', 'taskbarPosition', 'taskbarFontSize', 'taskbarFontWeight', 'taskbarTranslation', 'taskbarCustomColors', 'taskbarTextColor', 'taskbarHighlightColor'))}>
       <Row icon={<Mic2 size={16} strokeWidth={1.5} />} title="显示任务栏歌词" description="跟随歌曲同步高亮；全屏、任务栏隐藏或空间不足时自动收起">
         <Switch checked={s.taskbarLyrics} onChange={setter('taskbarLyrics')} label="显示任务栏歌词" />
       </Row>
@@ -19,8 +19,9 @@ export function TaskbarLyricsSection() {
         <Range value={s.taskbarWidth} min={180} max={560} step={10} onChange={setter('taskbarWidth')} label="任务栏歌词宽度" format={value => `${value} px`} />
       </Row>
       <Row icon={<Type size={16} strokeWidth={1.5} />} title="歌词字号" disabled={!s.taskbarLyrics}>
-        <Range value={s.taskbarFontSize} min={12} max={18} onChange={setter('taskbarFontSize')} label="任务栏歌词字号" format={value => `${value} px`} />
+        <Range value={s.taskbarFontSize} min={12} max={18} step={0.5} onChange={setter('taskbarFontSize')} label="任务栏歌词字号" format={value => `${value} px`} />
       </Row>
+      <ChoiceExpander icon={<Bold size={16} strokeWidth={1.5} />} title="歌词字重" description="仅调整主歌词文字" disabled={!s.taskbarLyrics} value={s.taskbarFontWeight} onChange={setter('taskbarFontWeight')} label="任务栏歌词字重" options={[{ value: 400, label: '常规' }, { value: 700, label: '加粗' }]} />
       <Row icon={<Palette size={16} strokeWidth={1.5} />} title="自定义歌词配色" description="关闭时随系统明暗使用柔和灰色文字与蓝色高亮" disabled={!s.taskbarLyrics}>
         <Switch checked={s.taskbarCustomColors} onChange={setter('taskbarCustomColors')} label="自定义任务栏歌词配色" disabled={!s.taskbarLyrics} />
       </Row>
